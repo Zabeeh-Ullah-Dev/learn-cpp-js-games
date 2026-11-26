@@ -10,7 +10,7 @@
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #070B14;
+    background-color: #060918;
     color: #F1F5F9;
     scroll-behavior: smooth;
   }
@@ -29,11 +29,14 @@
   font-variant-numeric: tabular-nums;
 }
 
-.architectural-grid {
+.aurora-canvas {
+  background-color: #060918;
   background-image:
-    linear-gradient(to right, rgba(148, 163, 184, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
-  background-size: 48px 48px;
+    radial-gradient(ellipse 65% 45% at 15% 0%, rgba(34, 211, 238, 0.12), transparent 65%),
+    radial-gradient(ellipse 55% 40% at 85% 5%, rgba(168, 85, 247, 0.13), transparent 65%),
+    linear-gradient(to right, rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 52px 52px, 52px 52px;
 }
 
 @media (prefers-reduced-motion: reduce) {

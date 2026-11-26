@@ -5,6 +5,7 @@ export const LESSONS: Lesson[] = [
   {
     id: 'cpp-variables',
     language: 'cpp',
+    track: 'fundamentals',
     order: 1,
     title: 'Variables, Types & Output',
     subtitle: 'Static typing, memory sizes, and stream output with std::cout',
@@ -59,6 +60,7 @@ int main() {
   {
     id: 'cpp-control-flow',
     language: 'cpp',
+    track: 'fundamentals',
     order: 2,
     title: 'Control Flow & Loops',
     subtitle: 'Branching conditions and deterministic iteration with for and while',
@@ -112,6 +114,7 @@ int main() {
   {
     id: 'cpp-functions',
     language: 'cpp',
+    track: 'fundamentals',
     order: 3,
     title: 'Functions & Decomposition',
     subtitle: 'Reusable typed functions, parameters, and return values',
@@ -171,6 +174,7 @@ int main() {
   {
     id: 'cpp-vectors',
     language: 'cpp',
+    track: 'fundamentals',
     order: 4,
     title: 'Vectors & STL Containers',
     subtitle: 'Dynamic contiguous arrays with std::vector and range loops',
@@ -238,6 +242,7 @@ int main() {
   {
     id: 'cpp-pointers',
     language: 'cpp',
+    track: 'fundamentals',
     order: 5,
     title: 'Pointers & Memory Addresses',
     subtitle: 'Addressing memory with & and dereferencing with *',
@@ -293,6 +298,7 @@ int main() {
   {
     id: 'cpp-classes',
     language: 'cpp',
+    track: 'oop',
     order: 6,
     title: 'Classes & Encapsulation',
     subtitle: 'Bundling state and behavior with constructors and member methods',
@@ -367,11 +373,78 @@ int main() {
     return 0;
 }`,
   },
+  {
+    id: 'cpp-dsa-patterns',
+    language: 'cpp',
+    track: 'dsa',
+    order: 7,
+    title: 'Two Pointers & Sliding Window in C++',
+    subtitle: 'O(n) linear scans, hash tables, and STL algorithms for interviews',
+    durationMinutes: 11,
+    xp: 120,
+    summary:
+      'High-frequency DSA problems shrink O(n^2) brute-force loops into O(n) single passes by combining two pointers, prefix sums, and unordered_map lookups.',
+    keyPoints: [
+      'Two pointers move inward or slide forward while maintaining a clear loop invariant.',
+      'std::unordered_map gives O(1) average lookup for complement and frequency problems.',
+      'Combine std::sort with two pointers to solve interval and pair-sum problems cleanly.',
+    ],
+    syntaxRows: [
+      { construct: 'Hash Map', example: 'unordered_map<int, int> seen;', purpose: 'O(1) key-value lookup' },
+      { construct: 'Two Pointers', example: 'int l = 0, r = n - 1;', purpose: 'In-place O(n) traversal' },
+      { construct: 'Priority Queue', example: 'priority_queue<int> pq;', purpose: 'O(log n) max-heap ops' },
+    ],
+    diagramTitle: 'Sliding Window Invariant',
+    diagramNodes: [
+      { label: 'Window [l..r]', value: 'sum = 14', detail: 'Expands right each step', accent: 'sky' },
+      { label: 'Shrink Left', value: 'sum -= nums[l++]', detail: 'Restores target bound', accent: 'amber' },
+      { label: 'Best Answer', value: 'O(n) total ops', detail: 'Each index visited <= 2x', accent: 'emerald' },
+    ],
+    starterCode: `#include <iostream>
+#include <vector>
+
+int maxSubarraySum(std::vector<int> nums) {
+    int cur = nums[0];
+    int best = nums[0];
+    for (int i = 1; i < nums.size(); i++) {
+        cur = std::max(nums[i], cur + nums[i]);
+        best = std::max(best, cur);
+    }
+    return best;
+}
+
+int main() {
+    std::vector<int> data = {-2, 1, -3, 4, -1, 2, 1, -5, 4};
+    std::cout << "Kadane Max: " << maxSubarraySum(data) << std::endl;
+    return 0;
+}`,
+    challengePrompt: 'Append 5 to the end of data (after 4) so Kadane Max prints 10.',
+    expectedOutputContains: 'Kadane Max: 10',
+    solutionCode: `#include <iostream>
+#include <vector>
+
+int maxSubarraySum(std::vector<int> nums) {
+    int cur = nums[0];
+    int best = nums[0];
+    for (int i = 1; i < nums.size(); i++) {
+        cur = std::max(nums[i], cur + nums[i]);
+        best = std::max(best, cur);
+    }
+    return best;
+}
+
+int main() {
+    std::vector<int> data = {-2, 1, -3, 4, -1, 2, 1, -5, 4, 5};
+    std::cout << "Kadane Max: " << maxSubarraySum(data) << std::endl;
+    return 0;
+}`,
+  },
 
   // ===================== JAVASCRIPT TRACK =====================
   {
     id: 'js-bindings',
     language: 'javascript',
+    track: 'fundamentals',
     order: 1,
     title: 'Bindings, Types & Templates',
     subtitle: 'Block-scoped const/let, strict equality, and template literals',
@@ -414,6 +487,7 @@ console.log(\`\${system} status: \${ready ? "Ready" : "Charging"} (\${power}%)\`
   {
     id: 'js-closures',
     language: 'javascript',
+    track: 'fundamentals',
     order: 2,
     title: 'Arrow Functions & Closures',
     subtitle: 'First-class functions and lexical scope retention',
@@ -466,6 +540,7 @@ console.log("Tick 3:", nextTick());`,
   {
     id: 'js-arrays',
     language: 'javascript',
+    track: 'fundamentals',
     order: 3,
     title: 'Array Pipelines: map, filter, reduce',
     subtitle: 'Declarative data transformations without mutating originals',
@@ -511,6 +586,7 @@ console.log("Total:", total);`,
   {
     id: 'js-destructuring',
     language: 'javascript',
+    track: 'fundamentals',
     order: 4,
     title: 'Objects, Destructuring & Spread',
     subtitle: 'Ergonomic unpacking and immutable updates for nested data',
@@ -552,6 +628,7 @@ console.log("Original XP untouched:", profile.xp);`,
   {
     id: 'js-maps-sets',
     language: 'javascript',
+    track: 'dsa',
     order: 5,
     title: 'Maps, Sets & Fast Lookups',
     subtitle: 'O(1) key-value hashing and deduplication for algorithms',
@@ -599,6 +676,7 @@ console.log("js frequency:", freq.get("js"));`,
   {
     id: 'js-classes',
     language: 'javascript',
+    track: 'oop',
     order: 6,
     title: 'ES6 Classes & Clean State Models',
     subtitle: 'Structured objects, methods, getters, and inheritance',
@@ -665,5 +743,58 @@ stack.push("compile");
 stack.push("deploy");
 console.log("Popped:", stack.pop());
 console.log("Remaining size:", stack.size);`,
+  },
+  {
+    id: 'js-dsa-patterns',
+    language: 'javascript',
+    track: 'dsa',
+    order: 7,
+    title: 'Dynamic Programming & Recursion in JS',
+    subtitle: 'Memoization, bottom-up tabulation, and optimal substructure',
+    durationMinutes: 11,
+    xp: 120,
+    summary:
+      'Dynamic Programming eliminates redundant recursive subproblems by storing computed answers in arrays or Maps, turning exponential trees into linear or polynomial time.',
+    keyPoints: [
+      'Define the state (what dp[i] means) and base cases before writing transitions.',
+      'Bottom-up tabulation avoids call-stack limits and keeps memory predictable.',
+      'Many 1D DP problems compress O(n) arrays down to O(1) rolling variables.',
+    ],
+    syntaxRows: [
+      { construct: 'DP Table', example: 'const dp = new Array(n + 1).fill(0);', purpose: 'Bottom-up state table' },
+      { construct: 'Memo Map', example: 'const memo = new Map();', purpose: 'Top-down cache' },
+      { construct: 'Transition', example: 'dp[i] = dp[i - 1] + dp[i - 2];', purpose: 'Recurrence step' },
+    ],
+    diagramTitle: 'Bottom-Up DP State Flow',
+    diagramNodes: [
+      { label: 'Base Cases', value: 'dp[0]=1, dp[1]=1', detail: 'Known initial answers', accent: 'sky' },
+      { label: 'Transition', value: 'dp[i-1] + dp[i-2]', detail: 'Builds each state once', accent: 'amber' },
+      { label: 'Result', value: 'O(n) time', detail: 'Zero repeated work', accent: 'emerald' },
+    ],
+    starterCode: `function climbStairs(n) {
+  const dp = new Array(n + 1).fill(0);
+  dp[0] = 1;
+  dp[1] = 1;
+  for (let i = 2; i <= n; i++) {
+    dp[i] = dp[i - 1] + dp[i - 2];
+  }
+  return dp[n];
+}
+
+console.log("Ways for 5 steps:", climbStairs(5));`,
+    challengePrompt: 'Log climbStairs(7) so the console output includes 21.',
+    expectedOutputContains: '21',
+    solutionCode: `function climbStairs(n) {
+  const dp = new Array(n + 1).fill(0);
+  dp[0] = 1;
+  dp[1] = 1;
+  for (let i = 2; i <= n; i++) {
+    dp[i] = dp[i - 1] + dp[i - 2];
+  }
+  return dp[n];
+}
+
+console.log("Ways for 5 steps:", climbStairs(5));
+console.log("Ways for 7 steps:", climbStairs(7));`,
   },
 ];

@@ -78,3 +78,21 @@ export const soundFx = {
     });
   },
 };
+
+export function playTick(): void {
+  soundFx.move();
+}
+
+export function playNitro(): void {
+  playTone(440, 0.14, 'sawtooth', 0.06, 980);
+  setTimeout(() => playTone(740, 0.16, 'triangle', 0.07, 1320), 55);
+}
+
+export function playCrash(): void {
+  soundFx.hit();
+}
+
+export function playVictory(): void {
+  soundFx.victory();
+}
+

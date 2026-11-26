@@ -1,16 +1,21 @@
-import type { GameId, UserProgress } from '../types';
+import type { GameId, SocialLinks, UserProgress } from '../types';
 
-const STORAGE_KEY = 'axiom_code_progress_v1';
+const STORAGE_KEY = 'axiom_code_progress_v2';
+const SOCIAL_STORAGE_KEY = 'axiom_code_social_links_v1';
 
 export const DEFAULT_PROGRESS: UserProgress = {
   completedLessons: [],
   solvedProblems: [],
   xp: 0,
   gameBestScores: {
-    'bot-navigator': 0,
-    'syntax-striker': 0,
-    'memory-matrix': 0,
+    'turbo-racer': 0,
+    'cipher-runner': 0,
   },
+};
+
+export const DEFAULT_SOCIAL_LINKS: SocialLinks = {
+  github: 'https://github.com/',
+  linkedin: 'https://www.linkedin.com/',
 };
 
 export function loadProgress(): UserProgress {
@@ -24,9 +29,8 @@ export function loadProgress(): UserProgress {
       solvedProblems: Array.isArray(parsed.solvedProblems) ? parsed.solvedProblems : [],
       xp: typeof parsed.xp === 'number' ? parsed.xp : 0,
       gameBestScores: {
-        'bot-navigator': parsed.gameBestScores?.['bot-navigator'] ?? 0,
-        'syntax-striker': parsed.gameBestScores?.['syntax-striker'] ?? 0,
-        'memory-matrix': parsed.gameBestScores?.['memory-matrix'] ?? 0,
+        'turbo-racer': parsed.gameBestScores?.['turbo-racer'] ?? 0,
+        'cipher-runner': parsed.gameBestScores?.['cipher-runner'] ?? 0,
       },
     };
   } catch {
@@ -39,7 +43,7 @@ export function saveProgress(progress: UserProgress): void {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
   } catch {
-    // Ignore storage quota errors in restricted sandboxes
+    // Ignore storage quota errors
   }
 }
 
@@ -60,4 +64,28 @@ export function recordGameScore(
   };
   saveProgress(next);
   return next;
+}
+
+export function loadSocialLinks(): SocialLinks {
+  if (typeof window === 'undefined') return DEFAULT_SOCIAL_LINKS;
+  try {
+    const raw = window.localStorage.getItem(SOCIAL_STORAGE_KEY);
+    if (!raw) return DEFAULT_SOCIAL_LINKS;
+    const parsed = JSON.parse(raw) as Partial<SocialLinks>;
+    return {
+      github: typeof parsed.github === 'string' && parsed.github.trim() ? parsed.github : DEFAULT_SOCIAL_LINKS.github,
+      linkedin: typeof parsed.linkedin === 'string' && parsed.linkedin.trim() ? parsed.linkedin : DEFAULT_SOCIAL_LINKS.linkedin,
+    };
+  } catch {
+    return DEFAULT_SOCIAL_LINKS;
+  }
+}
+
+export function saveSocialLinks(links: SocialLinks): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(SOCIAL_STORAGE_KEY, JSON.stringify(links));
+  } catch {
+    // Ignore storage quota errors
+  }
 }

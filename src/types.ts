@@ -2,9 +2,13 @@ export type Language = 'cpp' | 'javascript';
 
 export type Difficulty = 'Easy' | 'Medium' | 'Hard';
 
+export type ProblemTrack = 'fundamentals' | 'oop' | 'dsa';
+
 export type NavSection = 'overview' | 'learn' | 'problems' | 'games';
 
-export type GameId = 'bot-navigator' | 'syntax-striker' | 'memory-matrix';
+export type GameId = 'turbo-racer' | 'cipher-runner';
+
+export type GameTier = 'beginner' | 'fundamentals' | 'oop';
 
 export interface LessonDiagramNode {
   label: string;
@@ -16,6 +20,7 @@ export interface LessonDiagramNode {
 export interface Lesson {
   id: string;
   language: Language;
+  track: ProblemTrack;
   order: number;
   title: string;
   subtitle: string;
@@ -42,6 +47,8 @@ export interface ProblemTestCase {
 export interface Problem {
   id: string;
   number: number;
+  track: ProblemTrack;
+  topic: string;
   title: string;
   difficulty: Difficulty;
   category: string;
@@ -84,13 +91,23 @@ export interface ProblemRunResult {
   durationMs: number;
 }
 
+export interface StreakState {
+  currentStreak: number;
+  longestStreak: number;
+  lastLoginDate: string; // YYYY-MM-DD local date
+}
+
+export interface SocialLinks {
+  github: string;
+  linkedin: string;
+}
+
 export interface UserProgress {
   completedLessons: string[];
   solvedProblems: string[];
   xp: number;
   gameBestScores: {
-    'bot-navigator': number;
-    'syntax-striker': number;
-    'memory-matrix': number;
+    'turbo-racer': number;
+    'cipher-runner': number;
   };
 }

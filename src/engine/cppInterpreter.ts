@@ -11,6 +11,7 @@ function formatValue(val: unknown): string {
 
 function deepEqual(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) return true;
+  if (typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) < 1e-6) return true;
   if (typeof a !== typeof b || a === null || b === null) return false;
   if (Array.isArray(a) && Array.isArray(b)) {
     if (a.length !== b.length) return false;
@@ -30,9 +31,6 @@ function deepEqual(a: unknown, b: unknown): boolean {
   return false;
 }
 
-/**
- * Split an expression by top-level `<<` stream operators outside strings and parens.
- */
 function splitStreamSegments(expr: string): string[] {
   const parts: string[] = [];
   let current = '';
@@ -45,9 +43,7 @@ function splitStreamSegments(expr: string): string[] {
 
     if (inString) {
       current += ch;
-      if (ch === inString && prev !== '\\') {
-        inString = null;
-      }
+      if (ch === inString && prev !== '\\') inString = null;
       continue;
     }
 
@@ -70,9 +66,7 @@ function splitStreamSegments(expr: string): string[] {
     current += ch;
   }
 
-  if (current.trim().length > 0) {
-    parts.push(current.trim());
-  }
+  if (current.trim().length > 0) parts.push(current.trim());
   return parts;
 }
 
@@ -114,8 +108,11 @@ function stripCppComments(source: string): string {
   return out;
 }
 
+const GENERIC_TYPE =
+  '(?:vector|unordered_map|map|stack|queue|priority_queue|set|unordered_set|pair)\\s*<(?:[^<>]|<[^<>]*>)+>';
+
 const CPP_TYPE_ATOM =
-  '(?:(?:const|unsigned|signed|static|inline)\\s+)*(?:std::)?(?:long\\s+long|long|int|double|float|bool|char|string|auto|void|size_t|vector\\s*<[^>{}]+>|unordered_map\\s*<[^>{}]+>|map\\s*<[^>{}]+>|stack\\s*<[^>{}]+>|set\\s*<[^>{}]+>)\\s*(?:&|\\*)?';
+  `(?:(?:const|unsigned|signed|static|inline|virtual)\\s+)*(?:std::)?(?:long\\s+long|long|int|double|float|bool|char|string|auto|void|size_t|${GENERIC_TYPE})\\s*(?:&|\\*)?`;
 
 function transformParamList(paramList: string): string {
   if (!paramList.trim()) return '';
@@ -136,79 +133,139 @@ function transformParamList(paramList: string): string {
 
   return parts
     .map((p) => {
-      const cleaned = p.replace(/=\s*[^,]+$/, '').trim();
-      const tokens = cleaned.split(/\s+/);
-      const last = tokens[tokens.length - 1] ?? '';
-      return last.replace(/^[&*]+/, '').replace(/\[\]$/, '');
+      const eqIdx = p.indexOf('=');
+      const decl = eqIdx >= 0 ? p.slice(0, eqIdx).trim() : p.trim();
+      const def = eqIdx >= 0 ? p.slice(eqIdx).trim() : '';
+      const tokens = decl.split(/\s+/);
+      const last = (tokens[tokens.length - 1] ?? '').replace(/^[&*]+/, '').replace(/\[\]$/, '');
+      return def ? `${last} ${def}` : last;
     })
     .filter(Boolean)
     .join(', ');
 }
 
 function transformClassOrStruct(code: string): string {
-  // Convert simple C++ struct/class blocks to JS classes
-  const classRegex = /(struct|class)\s+([A-Za-z_]\w*)\s*\{([\s\S]*?)\};/g;
-  return code.replace(classRegex, (_match, _kind, name: string, body: string) => {
+  const headerRe =
+    /(struct|class)\s+([A-Za-z_]\w*)(?:\s*:\s*(?:public|protected|private)\s+([A-Za-z_]\w*))?\s*\{/g;
+
+  let result = '';
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = headerRe.exec(code)) !== null) {
+    const startIdx = match.index;
+    const bodyStart = headerRe.lastIndex;
+    let depth = 1;
+    let i = bodyStart;
+    while (i < code.length && depth > 0) {
+      if (code[i] === '{') depth++;
+      else if (code[i] === '}') depth--;
+      i++;
+    }
+    if (depth !== 0) break;
+
+    const bodyEnd = i - 1;
+    let endIdx = i;
+    if (code[endIdx] === ';') endIdx++;
+
+    result += code.slice(lastIndex, startIdx);
+
+    const name = match[2];
+    const baseName = match[3];
+    const body = code.slice(bodyStart, bodyEnd);
     const cleanedBody = body.replace(/\b(public|private|protected)\s*:/g, '');
     const lines = cleanedBody.split('\n');
     const outLines: string[] = [];
+    let braceDepth = 0;
 
     for (const rawLine of lines) {
       const trimmed = rawLine.trim();
       if (!trimmed) continue;
 
-      // Constructor: ClassName(params) : a(x), b(y) { ... } or ClassName(params) {
-      const ctorMatch = trimmed.match(
-        new RegExp(`^${name}\\s*\\(([^)]*)\\)\\s*(?::\\s*([^{]+))?\\s*\\{(.*)$`)
-      );
-      if (ctorMatch) {
-        const params = transformParamList(ctorMatch[1]);
-        const initList = ctorMatch[2] ? ctorMatch[2].trim() : '';
-        const rest = ctorMatch[3] ?? '';
-        let inits = '';
-        if (initList) {
-          inits = initList
-            .split(',')
-            .map((item) => {
-              const m = item.trim().match(/^([A-Za-z_]\w*)\s*\((.+)\)$/);
-              return m ? `this.${m[1]} = ${m[2]};` : '';
-            })
-            .filter(Boolean)
-            .join(' ');
+      if (braceDepth === 0) {
+        // Constructor: ClassName(params) : Base(x), a(y) { ... }
+        const ctorMatch = trimmed.match(
+          new RegExp(`^${name}\\s*\\(([^)]*)\\)\\s*(?::\\s*([^{]+))?\\s*\\{(.*)$`)
+        );
+        if (ctorMatch) {
+          const params = transformParamList(ctorMatch[1]);
+          const initList = ctorMatch[2] ? ctorMatch[2].trim() : '';
+          const rest = ctorMatch[3] ?? '';
+          let superCall = '';
+          const fieldInits: string[] = [];
+          if (initList) {
+            const parts = initList.split(',');
+            for (const item of parts) {
+              const m = item.trim().match(/^([A-Za-z_]\w*)\s*\((.*)\)$/);
+              if (!m) continue;
+              if (baseName && m[1] === baseName) {
+                superCall = `super(${m[2]});`;
+              } else {
+                fieldInits.push(`this.${m[1]} = ${m[2]};`);
+              }
+            }
+          }
+          if (baseName && !superCall) superCall = 'super();';
+          const outLine = `constructor(${params}) { ${superCall} ${fieldInits.join(' ')} ${rest}`;
+          outLines.push(outLine);
+          for (const ch of trimmed) {
+            if (ch === '{') braceDepth++;
+            else if (ch === '}') braceDepth = Math.max(0, braceDepth - 1);
+          }
+          continue;
         }
-        outLines.push(`constructor(${params}) { ${inits} ${rest}`);
-        continue;
-      }
 
-      // Method declaration: ReturnType methodName(params) [const] {
-      const methodMatch = trimmed.match(
-        new RegExp(`^${CPP_TYPE_ATOM}\\s+([A-Za-z_]\\w*)\\s*\\(([^)]*)\\)\\s*(?:const\\s*)?\\{(.*)$`)
-      );
-      if (methodMatch) {
-        const methodName = methodMatch[1];
-        const params = transformParamList(methodMatch[2]);
-        const rest = methodMatch[3] ?? '';
-        outLines.push(`${methodName}(${params}) { ${rest}`);
-        continue;
-      }
+        // Static or instance method declaration
+        const isStatic = /^static\s+/.test(trimmed);
+        const methodMatch = trimmed.match(
+          new RegExp(
+            `^${CPP_TYPE_ATOM}\\s+([A-Za-z_]\\w*)\\s*\\(([^)]*)\\)\\s*(?:const\\s*)?(?:override\\s*)?\\{(.*)$`
+          )
+        );
+        if (methodMatch) {
+          const methodName = methodMatch[1];
+          const params = transformParamList(methodMatch[2]);
+          const rest = methodMatch[3] ?? '';
+          outLines.push(`${isStatic ? 'static ' : ''}${methodName}(${params}) { ${rest}`);
+          for (const ch of trimmed) {
+            if (ch === '{') braceDepth++;
+            else if (ch === '}') braceDepth = Math.max(0, braceDepth - 1);
+          }
+          continue;
+        }
 
-      // Field declaration: int health = 100; or string name;
-      const fieldMatch = trimmed.match(
-        new RegExp(`^${CPP_TYPE_ATOM}\\s+([A-Za-z_]\\w*)(?:\\s*=\\s*([^;]+))?;$`)
-      );
-      if (fieldMatch) {
-        const fieldName = fieldMatch[1];
-        const initVal = fieldMatch[2] ? fieldMatch[2].trim() : 'undefined';
-        outLines.push(`${fieldName} = ${initVal};`);
-        continue;
+        // Top-level field declaration (braceDepth === 0 only)
+        const fieldMatch = trimmed.match(
+          new RegExp(`^${CPP_TYPE_ATOM}\\s+([A-Za-z_]\\w*)(?:\\s*=\\s*([^;]+))?;$`)
+        );
+        if (fieldMatch) {
+          const fieldName = fieldMatch[1];
+          const isVec = /\bvector\s*</.test(trimmed);
+          const initVal = fieldMatch[2]
+            ? fieldMatch[2].trim().replace(/^\{\s*\}$/, '[]')
+            : isVec
+              ? '[]'
+              : 'undefined';
+          outLines.push(`${isStatic ? 'static ' : ''}${fieldName} = ${initVal};`);
+          continue;
+        }
       }
 
       outLines.push(rawLine);
+      for (const ch of trimmed) {
+        if (ch === '{') braceDepth++;
+        else if (ch === '}') braceDepth = Math.max(0, braceDepth - 1);
+      }
     }
 
-    // Rewrite bare field references inside class methods? We rely on explicit `this.` or keep simple fields.
-    return `class ${name} {\n${outLines.join('\n')}\n}`;
-  });
+    const ext = baseName ? ` extends ${baseName}` : '';
+    result += `class ${name}${ext} {\n${outLines.join('\n')}\n}`;
+    lastIndex = endIdx;
+    headerRe.lastIndex = endIdx;
+  }
+
+  result += code.slice(lastIndex);
+  return result;
 }
 
 function injectLoopGuards(jsCode: string): string {
@@ -217,27 +274,32 @@ function injectLoopGuards(jsCode: string): string {
     .replace(/\b(while\s*\([^)]*\)\s*\{)/g, '$1 __guard();');
 }
 
-/**
- * Transpiles educational & algorithmic C++17 subsets into executable JavaScript
- * backed by an STL runtime shim.
- */
 export function transpileCppToJs(source: string): string {
   let code = stripCppComments(source);
 
-  // Remove preprocessor directives and using namespace std
   code = code
     .replace(/^\s*#include\s*[<"][^>"]+[>"].*$/gm, '')
     .replace(/^\s*#define\s+.*$/gm, '')
     .replace(/\busing\s+namespace\s+std\s*;/g, '');
 
-  // Transform simple classes/structs
+  // Transform classes & structs first
   code = transformClassOrStruct(code);
 
-  // Normalize std:: prefixes
+  // Normalize std:: prefixes, static scope calls Class::method -> Class.method, and pointer member ->
   code = code.replace(/\bstd::/g, '');
+  code = code.replace(/\bstring::npos\b/g, '-1');
+  code = code.replace(/([A-Z][A-Za-z0-9_]*)::([A-Za-z_]\w*)/g, '$1.$2');
+  code = code.replace(/([A-Za-z_]\w*)\s*->\s*([A-Za-z_]\w*)/g, '$1.$2');
 
-  // Handle simple pointer simulation: `int* p = &x;` and `*p = val;` and `*p` reads
-  // Collect pointer variable names mapped to their target identifier
+  // Empty brace-list assignment on existing member/var: this.data = {}; -> this.data = [];
+  code = code.replace(/(\b(?:this\.)?[A-Za-z_]\w*)\s*=\s*\{\s*\}\s*;/g, '$1 = [];');
+
+  // Normalize .size() and .length() early so vector<int> v(arr.size(), 0) matches cleanly
+  code = code
+    .replace(/\.size\s*\(\s*\)/g, '.length')
+    .replace(/\.length\s*\(\s*\)/g, '.length');
+
+  // Pointer simulation: int* p = &x;
   const pointerTargets = new Map<string, string>();
   code = code.replace(
     /\b(?:int|double|float|string|bool|char|auto)\s*\*\s*([A-Za-z_]\w*)\s*=\s*&([A-Za-z_]\w*)\s*;/g,
@@ -247,143 +309,146 @@ export function transpileCppToJs(source: string): string {
     }
   );
 
-  // Rewrite dereference writes (*ptr = expr) and reads (*ptr)
   for (const ptrName of pointerTargets.keys()) {
     const assignRe = new RegExp(`\\*\\s*${ptrName}\\s*([+\\-*/]?=)\\s*([^;]+);`, 'g');
     code = code.replace(assignRe, (_m, op: string, rhs: string) => {
       if (op === '=') return `${ptrName}.set(${rhs});`;
-      const baseOp = op[0];
-      return `${ptrName}.set(${ptrName}.get() ${baseOp} (${rhs}));`;
+      return `${ptrName}.set(${ptrName}.get() ${op[0]} (${rhs}));`;
     });
     const readRe = new RegExp(`\\*\\s*${ptrName}\\b`, 'g');
     code = code.replace(readRe, `${ptrName}.get()`);
   }
 
-  // Convert address-of `&var` inside cout or expressions (when not && or bitwise inside parens)
+  // Address-of &var
   code = code.replace(/(?<![&\w])&([A-Za-z_]\w*)\b/g, '__addr("$1")');
 
-  // Transform cout statements (handling multi-line or single-line cout << ... ;)
+  // Transform cout statements
   code = code.replace(/\bcout\s*<<([\s\S]*?);/g, (_match, expr: string) => {
     const segments = splitStreamSegments(expr);
     return `__cout(${segments.join(', ')});`;
   });
 
-  // Transform function definitions (top-level or nested)
-  // Match: ReturnType funcName(params) {
+  // Transform function definitions
   const fnRegex = new RegExp(
     `(^|\\n)\\s*(${CPP_TYPE_ATOM})\\s+([A-Za-z_]\\w*)\\s*\\(([^)]*)\\)\\s*\\{`,
     'g'
   );
   code = code.replace(fnRegex, (_m, prefix: string, _retType: string, fnName: string, params: string) => {
-    if (['if', 'for', 'while', 'switch', 'catch'].includes(fnName)) {
-      return _m;
-    }
+    if (['if', 'for', 'while', 'switch', 'catch'].includes(fnName)) return _m;
     return `${prefix}function ${fnName}(${transformParamList(params)}) {`;
   });
 
-  // Range-based for loop: for (auto x : vec) or for (int& x : vec)
+  // Range-based for loop
   code = code.replace(
     new RegExp(`for\\s*\\(\\s*${CPP_TYPE_ATOM}\\s+([A-Za-z_]\\w*)\\s*:\\s*([^)]+)\\)`, 'g'),
     'for (let $1 of $2)'
   );
 
-  // Container declarations without initializer:
-  // vector<int> v; -> let v = [];
+  // 2D vector: vector<vector<int>> dp(r, vector<int>(c, val));
   code = code.replace(
-    /\bvector\s*<[^>]+>\s+([A-Za-z_]\w*)\s*;/g,
+    /\bvector\s*<\s*vector\s*<[^>]+>\s*>\s+([A-Za-z_]\w*)\s*\(\s*([^,]+)\s*,\s*vector\s*<[^>]+>\s*\(\s*([^,)]+)\s*,\s*([^)]+)\s*\)\s*\)\s*;/g,
+    'let $1 = Array.from({ length: $2 }, () => new Array($3).fill($4));'
+  );
+  code = code.replace(
+    /\bvector\s*<\s*vector\s*<[^>]+>\s*>\s+([A-Za-z_]\w*)\s*\(\s*([^)]+)\s*\)\s*;/g,
+    'let $1 = Array.from({ length: $2 }, () => []);'
+  );
+  code = code.replace(
+    /\bvector\s*<\s*vector\s*<[^>]+>\s*>\s+([A-Za-z_]\w*)\s*;/g,
     'let $1 = [];'
   );
-  // vector<int> v(n, val); -> let v = new Array(n).fill(val);
+  code = code.replace(
+    /\bvector\s*<\s*vector\s*<[^>]+>\s*>\s+([A-Za-z_]\w*)\s*=/g,
+    'let $1 ='
+  );
+
+  // 1D vector declarations
+  code = code.replace(/\bvector\s*<[^>]+>\s+([A-Za-z_]\w*)\s*;/g, 'let $1 = [];');
   code = code.replace(
     /\bvector\s*<[^>]+>\s+([A-Za-z_]\w*)\s*\(\s*([^,)]+)\s*,\s*([^)]+)\s*\)\s*;/g,
     'let $1 = new Array($2).fill($3);'
   );
-  // vector<int> v(n); -> let v = new Array(n).fill(0);
   code = code.replace(
     /\bvector\s*<[^>]+>\s+([A-Za-z_]\w*)\s*\(\s*([^)]+)\s*\)\s*;/g,
     'let $1 = new Array($2).fill(0);'
   );
-  // vector<int> v = {1, 2, 3}; -> let v = [1, 2, 3];
   code = code.replace(
     /\b(?:const\s+)?vector\s*<[^>]+>\s+([A-Za-z_]\w*)\s*=\s*\{([^}]*)\}\s*;/g,
     'let $1 = [$2];'
   );
-  // vector<int> v = expr;
-  code = code.replace(
-    /\b(?:const\s+)?vector\s*<[^>]+>\s+([A-Za-z_]\w*)\s*=/g,
-    'let $1 ='
-  );
+  code = code.replace(/\b(?:const\s+)?vector\s*<[^>]+>\s+([A-Za-z_]\w*)\s*=/g, 'let $1 =');
 
-  // unordered_map / map declarations -> __cppMap()
-  code = code.replace(
-    /\b(?:unordered_map|map)\s*<[^>]+>\s+([A-Za-z_]\w*)\s*;/g,
-    'let $1 = __cppMap();'
-  );
+  // Map, stack, queue, priority_queue, set declarations
+  code = code.replace(/\b(?:unordered_map|map)\s*<[^>]+>\s+([A-Za-z_]\w*)\s*;/g, 'let $1 = __cppMap();');
+  code = code.replace(/\bstack\s*<[^>]+>\s+([A-Za-z_]\w*)\s*;/g, 'let $1 = __cppStack();');
+  code = code.replace(/\bqueue\s*<[^>]+>\s+([A-Za-z_]\w*)\s*;/g, 'let $1 = __cppQueue();');
+  code = code.replace(/\bpriority_queue\s*<[^>]+>\s+([A-Za-z_]\w*)\s*;/g, 'let $1 = __cppPQ();');
+  code = code.replace(/\b(?:unordered_set|set)\s*<[^>]+>\s+([A-Za-z_]\w*)\s*;/g, 'let $1 = __cppSet();');
 
-  // stack declarations -> __cppStack()
+  // Object instantiation: ClassName obj(args); and ClassName obj; (supports inline `{ Class obj(x); }`)
   code = code.replace(
-    /\bstack\s*<[^>]+>\s+([A-Za-z_]\w*)\s*;/g,
-    'let $1 = __cppStack();'
-  );
-
-  // set declarations -> __cppSet()
-  code = code.replace(
-    /\b(?:unordered_set|set)\s*<[^>]+>\s+([A-Za-z_]\w*)\s*;/g,
-    'let $1 = __cppSet();'
-  );
-
-  // Class object instantiation: ClassName obj(args); -> let obj = new ClassName(args);
-  code = code.replace(
-    /(^|[;\n]\s*)([A-Z][A-Za-z0-9_]*)\s+([a-z_]\w*)\s*\(([^;]*)\)\s*;/g,
+    /(^|[{;\n]\s*)([A-Z][A-Za-z0-9_]*)\s+([a-z_]\w*)\s*\(([^;]*)\)\s*;/g,
     '$1let $3 = new $2($4);'
   );
+  code = code.replace(
+    /(^|[{;\n]\s*)([A-Z][A-Za-z0-9_]*)\s+([a-z_]\w*)\s*;/g,
+    '$1let $3 = new $2();'
+  );
 
-  // Integer variable declarations with division truncation: int mid = (l + r) / 2;
+  // Integer declarations with truncation on division
   code = code.replace(
     /\b(?:const\s+)?(?:unsigned\s+|signed\s+)?(?:long\s+long|long|int|size_t)\s+([A-Za-z_]\w*)\s*=\s*([^;]+);/g,
     (_m, name: string, expr: string) => {
-      if (expr.includes('/')) {
-        return `let ${name} = Math.trunc(${expr});`;
-      }
+      if (expr.includes('/')) return `let ${name} = Math.trunc(${expr});`;
       return `let ${name} = ${expr};`;
     }
   );
 
-  // Remaining primitive / string / auto declarations (including inside `for (int i = 0; ...)`)
+  // General primitive declarations
   code = code.replace(
     /\b(?:const\s+)?(?:unsigned\s+|signed\s+)?(?:long\s+long|long|int|double|float|bool|char|string|auto|size_t)\s+([A-Za-z_]\w*)\s*=/g,
     'let $1 ='
   );
 
-  // Uninitialized primitive/string declarations: string res; -> let res = ""; int x; -> let x = 0;
   code = code.replace(/\bstring\s+([A-Za-z_]\w*)\s*;/g, 'let $1 = "";');
   code = code.replace(/\b(?:int|long|double|float)\s+([A-Za-z_]\w*)\s*;/g, 'let $1 = 0;');
   code = code.replace(/\bbool\s+([A-Za-z_]\w*)\s*;/g, 'let $1 = false;');
 
-  // Return brace initializer list: return {i, j}; -> return [i, j];
+  // Return brace initializer list: return {i, j};
   code = code.replace(/\breturn\s*\{([^}]*)\}\s*;/g, 'return [$1];');
 
-  // Common C++ STL calls
+  // Common STL helpers (supporting dotted & indexed containers like this.data, adj[u], grid[0])
+  const EXPR_TARGET = '((?:this\\.)?[A-Za-z_]\\w*(?:\\[[^\\]]+\\])*)';
   code = code
     .replace(/\bsort\s*\(\s*([A-Za-z_]\w*)\.begin\(\)\s*,\s*\1\.end\(\)\s*\)/g, '__sort($1)')
     .replace(/\breverse\s*\(\s*([A-Za-z_]\w*)\.begin\(\)\s*,\s*\1\.end\(\)\s*\)/g, '$1 = __reverse($1)')
-    .replace(/\bswap\s*\(\s*([A-Za-z_]\w*)\[([^\]]+)\]\s*,\s*\1\[([^\]]+)\]\s*\)/g, '([$1[$2], $1[$3]] = [$1[$3], $1[$2]])')
-    .replace(/\b([A-Za-z_]\w*)\.push_back\s*\(/g, '__pushBack($1, ')
-    .replace(/\b([A-Za-z_]\w*)\.pop_back\s*\(\s*\)/g, '$1.pop()')
-    .replace(/\b([A-Za-z_]\w*)\.size\s*\(\s*\)/g, '$1.length')
-    .replace(/\b([A-Za-z_]\w*)\.length\s*\(\s*\)/g, '$1.length')
-    .replace(/\b([A-Za-z_]\w*)\.empty\s*\(\s*\)/g, '($1.length === 0)')
-    .replace(/\b([A-Za-z_]\w*)\.back\s*\(\s*\)/g, '$1[$1.length - 1]')
-    .replace(/\b([A-Za-z_]\w*)\.front\s*\(\s*\)/g, '$1[0]')
+    .replace(
+      /\bswap\s*\(\s*([A-Za-z_]\w*)\[([^\]]+)\]\s*,\s*\1\[([^\]]+)\]\s*\)/g,
+      '([$1[$2], $1[$3]] = [$1[$3], $1[$2]])'
+    )
+    .replace(/\.push_back\s*\(\s*\{([^}]*)\}\s*\)/g, '.push([$1])')
+    .replace(/\.push_back\s*\(/g, '.push(')
+    .replace(/\.pop_back\s*\(\s*\)/g, '.pop()')
+    .replace(new RegExp(`${EXPR_TARGET}\\.empty\\s*\\(\\s*\\)`, 'g'), '($1.length === 0)')
+    .replace(new RegExp(`${EXPR_TARGET}\\.back\\s*\\(\\s*\\)`, 'g'), '$1[$1.length - 1]')
+    .replace(
+      new RegExp(`${EXPR_TARGET}\\.front\\s*\\(\\s*\\)`, 'g'),
+      '(typeof $1.front === "function" ? $1.front() : $1[0])'
+    )
     .replace(/\bto_string\s*\(/g, 'String(')
     .replace(/\bmax\s*\(/g, 'Math.max(')
     .replace(/\bmin\s*\(/g, 'Math.min(')
     .replace(/\babs\s*\(/g, 'Math.abs(')
+    .replace(/\bsqrt\s*\(/g, 'Math.sqrt(')
+    .replace(/\bpow\s*\(/g, 'Math.pow(')
+    .replace(/\bfloor\s*\(/g, 'Math.floor(')
+    .replace(/\bceil\s*\(/g, 'Math.ceil(')
     .replace(/\btolower\s*\(/g, '__tolower(')
-    .replace(/\bisalnum\s*\(/g, '__isalnum(');
+    .replace(/\btoupper\s*\(/g, '__toupper(')
+    .replace(/\bisalnum\s*\(/g, '__isalnum(')
+    .replace(/\bisalpha\s*\(/g, '__isalpha(')
+    .replace(/\bisdigit\s*\(/g, '__isdigit(');
 
-  // Fix string push_back edge case (`res += ch` when target is string via helper)
-  // Handle `__pushBack(s, ch)` for both Array and string (if array mutate; for string advise += or handle)
   code = injectLoopGuards(code);
   return code;
 }
@@ -400,6 +465,8 @@ function buildRuntimeHelpers(stdoutLines: string[]) {
   };
 
   const endl = '__CPP_ENDL__';
+  const INT_MAX = 2147483647;
+  const INT_MIN = -2147483648;
 
   const __cout = (...args: unknown[]) => {
     for (const arg of args) {
@@ -416,8 +483,14 @@ function buildRuntimeHelpers(stdoutLines: string[]) {
         currentLine += arg ? '1' : '0';
       } else if (Array.isArray(arg)) {
         currentLine += `[${arg.join(', ')}]`;
-      } else if (arg && typeof arg === 'object' && '__isCppPtr' in arg) {
-        currentLine += (arg as { address: string }).address;
+      } else if (
+        arg &&
+        typeof arg === 'object' &&
+        '__isCppPtr' in arg &&
+        'address' in arg &&
+        typeof arg.address === 'string'
+      ) {
+        currentLine += arg.address;
       } else {
         currentLine += String(arg);
       }
@@ -426,8 +499,8 @@ function buildRuntimeHelpers(stdoutLines: string[]) {
 
   const __guard = () => {
     ops++;
-    if (ops > 150000) {
-      throw new Error('Execution halted: loop exceeded 150,000 iterations.');
+    if (ops > 200000) {
+      throw new Error('Execution halted: loop exceeded 200,000 iterations.');
     }
   };
 
@@ -455,7 +528,13 @@ function buildRuntimeHelpers(stdoutLines: string[]) {
   };
 
   const __sort = (arr: unknown[]) => {
-    arr.sort((a, b) => (Number(a) > Number(b) ? 1 : Number(a) < Number(b) ? -1 : 0));
+    arr.sort((a, b) => {
+      if (Array.isArray(a) && Array.isArray(b)) {
+        return Number(a[0]) - Number(b[0]) || Number(a[1]) - Number(b[1]);
+      }
+      if (typeof a === 'string' && typeof b === 'string') return a.localeCompare(b);
+      return Number(a) - Number(b);
+    });
   };
 
   const __reverse = (target: unknown) => {
@@ -465,24 +544,29 @@ function buildRuntimeHelpers(stdoutLines: string[]) {
   };
 
   const __tolower = (ch: string) => String(ch).toLowerCase();
+  const __toupper = (ch: string) => String(ch).toUpperCase();
   const __isalnum = (ch: string) => /^[a-z0-9]$/i.test(String(ch));
+  const __isalpha = (ch: string) => /^[a-z]$/i.test(String(ch));
+  const __isdigit = (ch: string) => /^[0-9]$/.test(String(ch));
 
   const __cppMap = () => {
     const store: Record<string, unknown> = Object.create(null);
     return new Proxy(store, {
       get(target, prop) {
         if (prop === 'count') {
-          return (key: string | number) => (Object.prototype.hasOwnProperty.call(target, String(key)) ? 1 : 0);
+          return (key: string | number) =>
+            Object.prototype.hasOwnProperty.call(target, String(key)) ? 1 : 0;
         }
-        if (prop === 'length' || prop === 'size') {
-          return Object.keys(target).length;
-        }
+        if (prop === 'length' || prop === 'size') return Object.keys(target).length;
         if (prop === 'find') {
           return (key: string | number) =>
             Object.prototype.hasOwnProperty.call(target, String(key)) ? String(key) : '__END__';
         }
-        if (prop === 'end') {
-          return () => '__END__';
+        if (prop === 'end') return () => '__END__';
+        if (prop === 'erase') {
+          return (key: string | number) => {
+            delete target[String(key)];
+          };
         }
         return target[String(prop)];
       },
@@ -505,10 +589,38 @@ function buildRuntimeHelpers(stdoutLines: string[]) {
     };
   };
 
+  const __cppQueue = () => {
+    const items: unknown[] = [];
+    return {
+      push: (v: unknown) => items.push(v),
+      pop: () => items.shift(),
+      front: () => items[0],
+      get length() {
+        return items.length;
+      },
+    };
+  };
+
+  const __cppPQ = () => {
+    const items: number[] = [];
+    return {
+      push: (v: number) => {
+        items.push(v);
+        items.sort((a, b) => a - b);
+      },
+      pop: () => items.pop(),
+      top: () => items[items.length - 1],
+      get length() {
+        return items.length;
+      },
+    };
+  };
+
   const __cppSet = () => {
     const s = new Set<unknown>();
     return {
       insert: (v: unknown) => s.add(v),
+      erase: (v: unknown) => s.delete(v),
       count: (v: unknown) => (s.has(v) ? 1 : 0),
       get length() {
         return s.size;
@@ -518,6 +630,8 @@ function buildRuntimeHelpers(stdoutLines: string[]) {
 
   return {
     endl,
+    INT_MAX,
+    INT_MIN,
     __cout,
     __guard,
     __addr,
@@ -526,14 +640,46 @@ function buildRuntimeHelpers(stdoutLines: string[]) {
     __sort,
     __reverse,
     __tolower,
+    __toupper,
     __isalnum,
+    __isalpha,
+    __isdigit,
     __cppMap,
     __cppStack,
+    __cppQueue,
+    __cppPQ,
     __cppSet,
     flushRemaining: () => {
       if (currentLine.length > 0) flushLine();
     },
   };
+}
+
+const RUNTIME_PARAM_NAMES = [
+  'endl',
+  'INT_MAX',
+  'INT_MIN',
+  '__cout',
+  '__guard',
+  '__addr',
+  '__ptr',
+  '__pushBack',
+  '__sort',
+  '__reverse',
+  '__tolower',
+  '__toupper',
+  '__isalnum',
+  '__isalpha',
+  '__isdigit',
+  '__cppMap',
+  '__cppStack',
+  '__cppQueue',
+  '__cppPQ',
+  '__cppSet',
+] as const;
+
+function runtimeArgs(rt: ReturnType<typeof buildRuntimeHelpers>): unknown[] {
+  return RUNTIME_PARAM_NAMES.map((k) => rt[k]);
 }
 
 export function runCppCode(source: string): ExecutionResult {
@@ -551,40 +697,10 @@ export function runCppCode(source: string): ExecutionResult {
       }
     `;
 
-    const fn = new Function(
-      'endl',
-      '__cout',
-      '__guard',
-      '__addr',
-      '__ptr',
-      '__pushBack',
-      '__sort',
-      '__reverse',
-      '__tolower',
-      '__isalnum',
-      '__cppMap',
-      '__cppStack',
-      '__cppSet',
-      wrapped
-    );
-
-    fn(
-      rt.endl,
-      rt.__cout,
-      rt.__guard,
-      rt.__addr,
-      rt.__ptr,
-      rt.__pushBack,
-      rt.__sort,
-      rt.__reverse,
-      rt.__tolower,
-      rt.__isalnum,
-      rt.__cppMap,
-      rt.__cppStack,
-      rt.__cppSet
-    );
-
+    const fn = new Function(...RUNTIME_PARAM_NAMES, wrapped);
+    fn(...runtimeArgs(rt));
     rt.flushRemaining();
+
     return {
       stdout,
       error: null,
@@ -619,38 +735,8 @@ export function runCppProblemTests(
       return ${functionName};
     `;
 
-    const factory = new Function(
-      'endl',
-      '__cout',
-      '__guard',
-      '__addr',
-      '__ptr',
-      '__pushBack',
-      '__sort',
-      '__reverse',
-      '__tolower',
-      '__isalnum',
-      '__cppMap',
-      '__cppStack',
-      '__cppSet',
-      wrapped
-    );
-
-    const userFn = factory(
-      rt.endl,
-      rt.__cout,
-      rt.__guard,
-      rt.__addr,
-      rt.__ptr,
-      rt.__pushBack,
-      rt.__sort,
-      rt.__reverse,
-      rt.__tolower,
-      rt.__isalnum,
-      rt.__cppMap,
-      rt.__cppStack,
-      rt.__cppSet
-    ) as (...args: unknown[]) => unknown;
+    const factory = new Function(...RUNTIME_PARAM_NAMES, wrapped);
+    const userFn = factory(...runtimeArgs(rt)) as (...args: unknown[]) => unknown;
 
     const results: TestCaseResult[] = testCases.map((tc) => {
       try {
