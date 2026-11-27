@@ -31,34 +31,28 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Linear / Vercel-inspired Midnight Charcoal Architectural Grid */
+/* Clean Dark Base — 2D CSS Grid replaced by interactive 3D R3F background */
 .cv-canvas {
   background-color: #090C10;
-  background-image:
-    radial-gradient(ellipse 64% 38% at 18% -6%, rgba(59, 130, 246, 0.085), transparent 62%),
-    radial-gradient(ellipse 50% 34% at 84% 2%, rgba(139, 92, 246, 0.075), transparent 60%),
-    linear-gradient(to right, rgba(148, 163, 184, 0.032) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(148, 163, 184, 0.032) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 48px 48px, 48px 48px;
 }
 
-/* Clean Structural Surface — Single Elevation, Hairline Border */
+/* Clean Structural Surface — High-Contrast Semi-Opaque Fill (Zero backdrop-blur over WebGL) */
 .cv-surface {
-  background-color: #0F141D;
+  background-color: rgba(15, 20, 29, 0.86);
   border: 1px solid #1E2736;
-  box-shadow: 0 12px 32px -18px rgba(0, 0, 0, 0.72);
+  box-shadow: 0 12px 32px -18px rgba(0, 0, 0, 0.75);
 }
 
 .cv-surface-elevated {
-  background-color: #131924;
+  background-color: rgba(19, 25, 36, 0.94);
   border: 1px solid #232E40;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.04),
-    0 18px 40px -20px rgba(0, 0, 0, 0.78);
+    0 18px 40px -20px rgba(0, 0, 0, 0.8);
 }
 
 .cv-inset {
-  background-color: #0B0F15;
+  background-color: rgba(11, 15, 21, 0.88);
   border: 1px solid #1A2230;
 }
 

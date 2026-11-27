@@ -14,6 +14,8 @@ export default defineConfig({
       'react-dom/client',
       'lucide-react',
       'three',
+      '@react-three/fiber',
+      '@react-three/drei',
       'react-router-dom',
       'zustand',
       'framer-motion',

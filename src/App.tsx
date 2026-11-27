@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { Navbar } from './components/layout/Navbar';
 import { Footer } from './components/layout/Footer';
 import { GlobalSearchModal } from './components/layout/GlobalSearchModal';
+import { CodeVerseBackground3D } from './components/3d/CodeVerseBackground3D';
 import { HomePage } from './pages/HomePage';
 import { LearnPage } from './pages/LearnPage';
 import { FundamentalsPage } from './pages/FundamentalsPage';
@@ -44,25 +45,29 @@ const AppShell: React.FC = () => {
   }, []);
 
   return (
-    <div className="min-h-screen flex flex-col cv-canvas text-[#E6EDF3]">
-      <Navbar onOpenSearch={() => setSearchOpen(true)} />
+    <div className="relative min-h-screen flex flex-col cv-canvas text-[#E6EDF3]">
+      {!isWorkspaceRoute && <CodeVerseBackground3D />}
 
-      <main className="flex-1 flex flex-col">
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/learn" element={<LearnPage />} />
-          <Route path="/fundamentals" element={<FundamentalsPage />} />
-          <Route path="/oop" element={<OopPage />} />
-          <Route path="/dsa" element={<DsaPage />} />
-          <Route path="/problem/:id" element={<ProblemWorkspacePage />} />
-          <Route path="/daily" element={<DailyChallengePage />} />
-          <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/profile" element={<ProfilePage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </main>
+      <div className="relative z-10 min-h-screen flex flex-col">
+        <Navbar onOpenSearch={() => setSearchOpen(true)} />
 
-      {!isWorkspaceRoute && <Footer />}
+        <main className="flex-1 flex flex-col">
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/learn" element={<LearnPage />} />
+            <Route path="/fundamentals" element={<FundamentalsPage />} />
+            <Route path="/oop" element={<OopPage />} />
+            <Route path="/dsa" element={<DsaPage />} />
+            <Route path="/problem/:id" element={<ProblemWorkspacePage />} />
+            <Route path="/daily" element={<DailyChallengePage />} />
+            <Route path="/dashboard" element={<DashboardPage />} />
+            <Route path="/profile" element={<ProfilePage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </main>
+
+        {!isWorkspaceRoute && <Footer />}
+      </div>
 
       <GlobalSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
     </div>
