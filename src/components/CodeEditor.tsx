@@ -43,12 +43,12 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
 
   return (
     <div
-      className="flex w-full overflow-hidden rounded-lg border border-slate-800/90 bg-[#090E1A] focus-within:border-sky-500/70 transition-colors"
+      className="screen-3d-dark flex w-full overflow-hidden rounded-2xl transition-colors focus-within:ring-2 focus-within:ring-[#0B6E4F]/70"
       style={{ minHeight }}
     >
       <div
         aria-hidden="true"
-        className="select-none border-r border-slate-800/80 bg-[#070B14] px-3 py-3.5 text-right font-mono text-xs leading-6 text-slate-600 tabular-nums"
+        className="select-none border-r border-[#1C2F27] bg-[#0A1310] px-3 py-3.5 text-right font-mono text-xs leading-6 text-[#6B867A] tabular-nums"
       >
         {lines.map((_, idx) => (
           <div key={idx}>{idx + 1}</div>
@@ -63,7 +63,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
         spellCheck={false}
         autoCapitalize="off"
         autoCorrect="off"
-        className="code-editor w-full flex-1 resize-none bg-transparent px-4 py-3.5 font-mono text-[13.5px] leading-6 text-slate-100 placeholder:text-slate-600 focus:outline-none"
+        className="code-editor w-full flex-1 resize-none bg-transparent px-4 py-3.5 font-mono text-[13.5px] leading-6 text-[#ECF4F0] placeholder:text-[#6B867A] focus:outline-none"
         style={{ minHeight }}
       />
     </div>

@@ -4,7 +4,9 @@ export type Difficulty = 'Easy' | 'Medium' | 'Hard';
 
 export type ProblemTrack = 'fundamentals' | 'oop' | 'dsa';
 
-export type NavSection = 'overview' | 'learn' | 'problems' | 'games';
+export type NavSection = 'overview' | 'learn' | 'dsa-visual' | 'problems' | 'games';
+
+export type ProblemSortOption = 'default' | 'difficulty-asc' | 'difficulty-desc' | 'xp-desc';
 
 export type GameId = 'turbo-racer' | 'cipher-runner';
 
@@ -105,6 +107,7 @@ export interface SocialLinks {
 export interface UserProgress {
   completedLessons: string[];
   solvedProblems: string[];
+  completedDailyChallenges: string[];
   xp: number;
   gameBestScores: {
     'turbo-racer': number;

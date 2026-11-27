@@ -1,17 +1,17 @@
 import React, { useState } from 'react';
 import {
   ArrowRight,
+  ArrowUpRight,
+  BarChart3,
   BookOpen,
   Boxes,
-  Check,
   CheckCircle2,
   Code2,
-  Cpu,
-  Edit3,
-  ExternalLink,
+  FileText,
   Flame,
   Gamepad2,
   Github,
+  Globe,
   Layers,
   Linkedin,
   Play,
@@ -22,7 +22,6 @@ import type {
   Language,
   NavSection,
   ProblemTrack,
-  SocialLinks,
   StreakState,
   UserProgress,
 } from '../types';
@@ -34,78 +33,47 @@ import {
   PROBLEMS,
   TRACK_META,
 } from '../data/problems/index';
+import { CREATOR_PROFILE, PERMANENT_CREATOR_LINKS } from '../data/creatorLinks';
+import type { DailyChallengeInfo } from '../utils/dailyChallenge';
+import { Hero3DScene } from './Hero3DScene';
+import { DailyChallengeCard } from './DailyChallengeCard';
+import { DifficultyBadge } from './DifficultyBadge';
+import { Tilt3DCard } from './Tilt3DCard';
 
 interface OverviewSectionProps {
   progress: UserProgress;
   streak: StreakState;
-  socialLinks: SocialLinks;
-  onUpdateSocialLinks: (links: SocialLinks) => void;
+  dailyChallenge: DailyChallengeInfo;
+  isDailyCompletedToday: boolean;
   onNavigate: (section: NavSection) => void;
   onOpenTrack: (language: Language) => void;
   onOpenProblemTrack: (track: ProblemTrack) => void;
-  onOpenProblem: (problemId: string) => void;
+  onOpenProblem: (problemId: string, dailyMode?: boolean) => void;
   onLaunchGame: (gameId: GameId) => void;
 }
 
-const HERO_IMG = '/src/assets/images/hero_code_architecture_1795695634806.jpg';
 const RACER_IMG = '/src/assets/images/game_turbo_racer_1795711333915.jpg';
 const RUNNER_IMG = '/src/assets/images/game_cipher_runner_1795711334626.jpg';
 
-const LIVE_SNIPPETS: Record<Language, { title: string; code: string; output: string }> = {
-  cpp: {
-    title: 'turbo_racer.cpp',
-    code: `#include <iostream>
-#include <vector>
-
-class Racer {
-public:
-    int speed;
-    Racer(int s) { this->speed = s; }
-    void nitro(int boost) { this->speed += boost; }
-};
-
-int main() {
-    Racer gt(180);
-    gt.nitro(65);
-    std::cout << "Speed: " << gt.speed << " km/h" << std::endl;
-}`,
-    output: 'Speed: 245 km/h',
-  },
-  javascript: {
-    title: 'cipher_runner.js',
-    code: `class Runner {
-  constructor(name, relics = 0) {
-    this.name = name;
-    this.relics = relics;
-  }
-  collect(n) {
-    this.relics += n;
-    return \`\${this.name}: \${this.relics} relics\`;
-  }
-}
-
-console.log(new Runner("Kai", 12).collect(8));`,
-    output: 'Kai: 20 relics',
-  },
-};
+const CREATOR_LINK_STYLES = {
+  portfolio: { icon: Globe, cubeClass: 'icon-3d-emerald', index: '01' },
+  resume: { icon: FileText, cubeClass: 'icon-3d-amber', index: '02' },
+  github: { icon: Github, cubeClass: 'icon-3d-slate', index: '03' },
+  linkedin: { icon: Linkedin, cubeClass: 'icon-3d-crimson', index: '04' },
+} as const;
 
 export const OverviewSection: React.FC<OverviewSectionProps> = ({
   progress,
   streak,
-  socialLinks,
-  onUpdateSocialLinks,
+  dailyChallenge,
+  isDailyCompletedToday,
   onNavigate,
   onOpenTrack,
   onOpenProblemTrack,
   onOpenProblem,
   onLaunchGame,
 }) => {
-  const [previewLang, setPreviewLang] = useState<Language>('cpp');
-  const [heroImgFailed, setHeroImgFailed] = useState(false);
   const [failedGames, setFailedGames] = useState<Record<string, boolean>>({});
-  const [editingLinks, setEditingLinks] = useState(false);
-  const [githubDraft, setGithubDraft] = useState(socialLinks.github);
-  const [linkedinDraft, setLinkedinDraft] = useState(socialLinks.linkedin);
 
   const cppLessons = LESSONS.filter((l) => l.language === 'cpp');
   const jsLessons = LESSONS.filter((l) => l.language === 'javascript');
@@ -118,7 +86,66 @@ export const OverviewSection: React.FC<OverviewSectionProps> = ({
   const oopSolved = OOP_PROBLEMS.filter((p) => progress.solvedProblems.includes(p.id)).length;
   const dsaSolved = DSA_PROBLEMS.filter((p) => progress.solvedProblems.includes(p.id)).length;
 
-  const snippet = LIVE_SNIPPETS[previewLang];
+  const studioPages: {
+    index: string;
+    section: NavSection;
+    title: string;
+    metric: string;
+    description: string;
+    cta: string;
+    icon: React.ReactNode;
+    cubeClass: string;
+    ctaColor: string;
+  }[] = [
+    {
+      index: '01.',
+      section: 'dsa-visual',
+      title: 'Learn DSA Visually',
+      metric: '6 Visualizers',
+      description:
+        'Step through Sorting, Binary Search, BST trees, Graph BFS/DFS, Stack & Queue, and Linked List pointer reversals.',
+      cta: 'Open Visualizer Lab',
+      icon: <BarChart3 className="h-5 w-5" />,
+      cubeClass: 'icon-3d-emerald',
+      ctaColor: 'text-[#0B6E4F]',
+    },
+    {
+      index: '02.',
+      section: 'learn',
+      title: 'Interactive Learn Studio',
+      metric: `${progress.completedLessons.length}/${LESSONS.length} Lessons`,
+      description:
+        'Guided C++ and JavaScript lessons with syntax tables, memory diagrams, and live browser execution.',
+      cta: 'Open Learn Studio',
+      icon: <Code2 className="h-5 w-5" />,
+      cubeClass: 'icon-3d-amber',
+      ctaColor: 'text-[#B96D12]',
+    },
+    {
+      index: '03.',
+      section: 'problems',
+      title: 'Problem Arena',
+      metric: `${progress.solvedProblems.length}/${PROBLEMS.length} Solved`,
+      description:
+        '190 dual-language problems across Fundamentals, OOP, and DSA with Difficulty badges, sorting, and instant test suites.',
+      cta: 'Open Problem Arena',
+      icon: <Layers className="h-5 w-5" />,
+      cubeClass: 'icon-3d-slate',
+      ctaColor: 'text-[#111C18]',
+    },
+    {
+      index: '04.',
+      section: 'games',
+      title: 'One-Line Code Arcade',
+      metric: '2 Playable 3D Games',
+      description:
+        'Write 1 line of Beginner, Fundamentals, or OOP code to power 3D supercar nitro boosts and temple parkour.',
+      cta: 'Enter Code Arcade',
+      icon: <Gamepad2 className="h-5 w-5" />,
+      cubeClass: 'icon-3d-crimson',
+      ctaColor: 'text-[#B32D39]',
+    },
+  ];
 
   const curriculumTracks: {
     id: ProblemTrack;
@@ -126,35 +153,35 @@ export const OverviewSection: React.FC<OverviewSectionProps> = ({
     total: number;
     accentText: string;
     accentBar: string;
-    accentBorder: string;
+    cubeClass: string;
     icon: React.ReactNode;
   }[] = [
     {
       id: 'fundamentals',
       solved: fundSolved,
       total: FUNDAMENTALS_PROBLEMS.length,
-      accentText: 'text-amber-300',
-      accentBar: 'bg-gradient-to-r from-amber-400 to-orange-400',
-      accentBorder: 'border-amber-500/25 hover:border-amber-400/60',
-      icon: <BookOpen className="h-5 w-5 text-amber-400" />,
+      accentText: 'text-[#B96D12]',
+      accentBar: 'bg-[#C87A19]',
+      cubeClass: 'icon-3d-amber',
+      icon: <BookOpen className="h-5 w-5" />,
     },
     {
       id: 'oop',
       solved: oopSolved,
       total: OOP_PROBLEMS.length,
-      accentText: 'text-violet-300',
-      accentBar: 'bg-gradient-to-r from-violet-400 to-fuchsia-400',
-      accentBorder: 'border-violet-500/25 hover:border-violet-400/60',
-      icon: <Boxes className="h-5 w-5 text-violet-400" />,
+      accentText: 'text-[#B32D39]',
+      accentBar: 'bg-[#B8323F]',
+      cubeClass: 'icon-3d-crimson',
+      icon: <Boxes className="h-5 w-5" />,
     },
     {
       id: 'dsa',
       solved: dsaSolved,
       total: DSA_PROBLEMS.length,
-      accentText: 'text-emerald-300',
-      accentBar: 'bg-gradient-to-r from-emerald-400 to-cyan-400',
-      accentBorder: 'border-emerald-500/25 hover:border-emerald-400/60',
-      icon: <Layers className="h-5 w-5 text-emerald-400" />,
+      accentText: 'text-[#0B6E4F]',
+      accentBar: 'bg-[#0B6E4F]',
+      cubeClass: 'icon-3d-emerald',
+      icon: <Layers className="h-5 w-5" />,
     },
   ];
 
@@ -166,32 +193,29 @@ export const OverviewSection: React.FC<OverviewSectionProps> = ({
     description: string;
     image: string;
     best: number;
-    ctaClass: string;
-    borderClass: string;
+    btnClass: string;
   }[] = [
     {
       id: 'turbo-racer',
-      title: 'Turbo Code Racer',
-      genre: 'Car Racing · C++ & JS',
+      title: 'Turbo Code Racer 3D',
+      genre: '3D WebGL Grand Prix · C++ & JS',
       concept: 'Beginner · Fundamentals · OOP',
       description:
-        'Write 1 line of Beginner, Fundamentals, or OOP code to fire Nitro Boost, dodge neon rivals, and cross the finish line at 300+ km/h.',
+        'Write 1 line of Beginner, Fundamentals, or OOP code to ignite 3D Nitro Boost, blast past rival supercars, and cross the 2,800m finish gantry.',
       image: RACER_IMG,
       best: progress.gameBestScores['turbo-racer'],
-      ctaClass: 'bg-gradient-to-r from-cyan-400 to-sky-500 text-slate-950',
-      borderClass: 'border-cyan-500/25 hover:border-cyan-400/60',
+      btnClass: 'btn-3d-emerald',
     },
     {
       id: 'cipher-runner',
-      title: 'Cipher Runner',
-      genre: 'Temple Run · C++ & JS',
+      title: 'Cipher Runner 3D',
+      genre: '3D WebGL Temple Run · C++ & JS',
       concept: 'Beginner · Fundamentals · OOP',
       description:
-        'Sprint across an illuminated temple causeway. Type 1 line of code to Jump chasms, Slide under stone arches, and Dash through rune gates.',
+        'Sprint across a sunlit ancient sandstone temple causeway. Type 1 line of code to Jump chasms, Slide under stone arches, and Dash through rune gates.',
       image: RUNNER_IMG,
       best: progress.gameBestScores['cipher-runner'],
-      ctaClass: 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950',
-      borderClass: 'border-amber-500/25 hover:border-amber-400/60',
+      btnClass: 'btn-3d-amber',
     },
   ];
 
@@ -202,186 +226,176 @@ export const OverviewSection: React.FC<OverviewSectionProps> = ({
     DSA_PROBLEMS[60],
   ].filter(Boolean);
 
-  const handleSaveLinks = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleanGh = githubDraft.trim() || 'https://github.com/';
-    const cleanLi = linkedinDraft.trim() || 'https://www.linkedin.com/';
-    onUpdateSocialLinks({ github: cleanGh, linkedin: cleanLi });
-    setEditingLinks(false);
-  };
-
   return (
-    <div className="aurora-canvas">
-      {/* HERO SECTION */}
-      <section className="mx-auto max-w-7xl px-4 pt-12 pb-16 sm:px-6 lg:px-8 lg:pt-16 lg:pb-20">
+    <div className="overflow-x-clip">
+      {/* ARCHITECTURAL NORDIC HERO + SUNLIT BOTANICAL EMERALD 3D WEBGL SCULPTURE */}
+      <section className="mx-auto max-w-7xl px-4 pt-10 pb-12 sm:px-6 lg:px-8 lg:pt-14 lg:pb-14">
         <div className="grid items-stretch gap-10 lg:grid-cols-12">
-          {/* Left Column */}
-          <div className="flex flex-col justify-center lg:col-span-6">
-            <p className="text-sm font-semibold tracking-wide text-cyan-400">
-              C++ &amp; JavaScript Interactive Studio · 190 Challenges
+          {/* Left Column: Crisp Geometric Display Headline & Rounded Architectural CTAs */}
+          <div className="flex min-w-0 flex-col justify-center lg:col-span-6">
+            <p className="font-mono text-xs font-semibold tracking-[0.04em] text-[#0B6E4F]">
+              C++ &amp; JavaScript 3D Engineering Studio
             </p>
-            <h1 className="mt-4 max-w-2xl text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-[3.35rem] lg:leading-[1.08]">
-              Master{' '}
-              <span className="bg-gradient-to-r from-cyan-300 via-sky-400 to-violet-400 bg-clip-text text-transparent">
-                Fundamentals, OOP &amp; DSA
-              </span>{' '}
-              with live code and racing games
+            <h1 className="mt-4 max-w-2xl font-display text-4xl font-bold tracking-tight text-[#111C18] sm:text-5xl lg:text-[3.75rem] lg:leading-[1.03]">
+              Master Algorithms &amp; <span className="text-[#0B6E4F]">Code in 3D</span>
             </h1>
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-slate-300">
-              Write and run real C++ and JavaScript in your browser across 20 Fundamentals, 20 OOP,
-              and 150 DSA problems—plus fuel car racing and temple run coding games with single-line
-              code combos.
+            <p className="mt-5 max-w-xl text-base leading-relaxed text-[#4B5D55]">
+              Explore sculptural 3D algorithmic models, step through six visual DSA laboratories,
+              conquer 190 dual-language C++ and JavaScript challenges, and race inside live 3D
+              one-line coding games.
             </p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-4">
+            <div className="mt-8 flex flex-wrap items-center gap-3.5">
               <button
                 type="button"
                 onClick={() => onNavigate('problems')}
-                className="inline-flex h-12 items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-400 to-sky-500 px-6 text-sm font-bold text-slate-950 shadow-lg shadow-cyan-500/20 transition hover:brightness-110 whitespace-nowrap"
+                className="btn-3d-emerald inline-flex h-12 items-center gap-2 rounded-full px-7 text-sm whitespace-nowrap"
               >
                 Explore 190 Problems
                 <ArrowRight className="h-4 w-4" />
               </button>
               <button
                 type="button"
-                onClick={() => onNavigate('games')}
-                className="inline-flex h-12 items-center gap-2 rounded-xl border border-violet-500/40 bg-violet-500/10 px-6 text-sm font-semibold text-violet-200 transition hover:border-violet-400 hover:bg-violet-500/20 whitespace-nowrap"
+                onClick={() => onNavigate('dsa-visual')}
+                className="btn-3d-paper inline-flex h-12 items-center gap-2 rounded-full px-6 text-sm whitespace-nowrap"
               >
-                <Gamepad2 className="h-4 w-4 text-violet-300" />
-                Play Racing &amp; Temple Run
+                <BarChart3 className="h-4 w-4 text-[#0B6E4F]" />
+                Learn DSA Visually
               </button>
+            </div>
+
+            <div className="mt-7 flex flex-wrap items-center gap-3 text-xs font-medium text-[#6D7E76]">
+              <span>In-browser C++ &amp; JS runtime</span>
+              <span aria-hidden="true">·</span>
+              <span>6 interactive DSA labs</span>
+              <span aria-hidden="true">·</span>
+              <span>2 Three.js 3D coding games</span>
             </div>
           </div>
 
-          {/* Right Column: Hero Artwork + Live C++/JS Preview */}
-          <div className="flex flex-col overflow-hidden rounded-2xl border border-indigo-900/70 bg-[#0E152B] shadow-2xl lg:col-span-6">
-            <div className="relative h-48 w-full overflow-hidden border-b border-indigo-950 sm:h-56">
-              {!heroImgFailed ? (
-                <img
-                  src={HERO_IMG}
-                  alt="Isometric architectural logic pathways rendered in obsidian glass and cyan-violet light"
-                  referrerPolicy="no-referrer"
-                  onError={() => setHeroImgFailed(true)}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-950">
-                  <Cpu className="h-12 w-12 text-cyan-400" />
-                </div>
-              )}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0E152B] via-transparent to-transparent"
-              />
-            </div>
-
-            <div className="flex flex-1 flex-col justify-between p-5">
-              <div className="flex items-center justify-between gap-4">
-                <span className="font-mono text-xs text-cyan-300">{snippet.title}</span>
-                <div
-                  role="tablist"
-                  aria-label="Preview code language"
-                  className="inline-flex rounded-lg border border-slate-800 bg-[#060918] p-1"
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={previewLang === 'cpp'}
-                    onClick={() => setPreviewLang('cpp')}
-                    className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
-                      previewLang === 'cpp'
-                        ? 'bg-cyan-400 text-slate-950'
-                        : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    C++
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={previewLang === 'javascript'}
-                    onClick={() => setPreviewLang('javascript')}
-                    className={`rounded-md px-3 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
-                      previewLang === 'javascript'
-                        ? 'bg-amber-400 text-slate-950'
-                        : 'text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    JavaScript
-                  </button>
-                </div>
-              </div>
-
-              <pre className="mt-3 overflow-x-auto rounded-xl border border-slate-800/80 bg-[#060918] p-4 font-mono text-xs leading-relaxed text-slate-200">
-                <code>{snippet.code}</code>
-              </pre>
-
-              <div className="mt-3 flex items-center justify-between text-xs">
-                <span className="font-mono text-emerald-400">Output: {snippet.output}</span>
-                <button
-                  type="button"
-                  onClick={() => onOpenTrack(previewLang)}
-                  className="inline-flex items-center gap-1.5 font-semibold text-cyan-300 hover:text-cyan-200 whitespace-nowrap"
-                >
-                  Open in Studio
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
+          {/* Right Column: Interactive Sunlit Emerald & Brass 3D WebGL Sculpture */}
+          <div className="min-w-0 lg:col-span-6">
+            <Hero3DScene />
           </div>
         </div>
 
-        {/* Full-Width 4-Column Metrics Strip */}
-        <div className="mt-12 grid grid-cols-2 gap-6 border-y border-indigo-950/90 py-6 lg:grid-cols-4">
-          <div>
-            <p className="font-mono text-2xl font-bold text-white tabular-nums">
-              {progress.solvedProblems.length}/{PROBLEMS.length}
+        {/* Unified 4-Column Architectural Telemetry Bar */}
+        <div className="card-3d mt-12 grid grid-cols-2 divide-y divide-[#E2EAE0] overflow-hidden rounded-3xl lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+          <div className="px-6 py-5">
+            <p className="font-mono text-2xl font-bold text-[#111C18] tabular-nums">
+              {progress.solvedProblems.length}
+              <span className="text-base font-medium text-[#81918A]">/{PROBLEMS.length}</span>
             </p>
-            <p className="mt-1 text-sm text-slate-400">C++ &amp; JS Problems Solved</p>
+            <p className="mt-1 text-xs font-medium text-[#5A6C64]">C++ &amp; JS Problems Solved</p>
           </div>
-          <div>
-            <p className="font-mono text-2xl font-bold text-white tabular-nums">
-              {progress.completedLessons.length}/{LESSONS.length}
+          <div className="px-6 py-5">
+            <p className="font-mono text-2xl font-bold text-[#111C18] tabular-nums">
+              {progress.completedLessons.length}
+              <span className="text-base font-medium text-[#81918A]">/{LESSONS.length}</span>
             </p>
-            <p className="mt-1 text-sm text-slate-400">Interactive Studio Lessons</p>
+            <p className="mt-1 text-xs font-medium text-[#5A6C64]">Interactive Studio Lessons</p>
           </div>
-          <div>
-            <p className="inline-flex items-center gap-1.5 font-mono text-2xl font-bold text-orange-400 tabular-nums">
-              <Flame className="h-5 w-5 fill-orange-400/25" />
+          <div className="px-6 py-5" data-testid="daily-streak">
+            <p className="inline-flex items-center gap-1.5 font-mono text-2xl font-bold text-[#0B6E4F] tabular-nums">
+              <Flame className="h-5 w-5 fill-[#0B6E4F]/20" />
               {streak.currentStreak} {streak.currentStreak === 1 ? 'Day' : 'Days'}
             </p>
-            <p className="mt-1 text-sm text-slate-400">
+            <p className="mt-1 text-xs font-medium text-[#5A6C64]">
               Daily Coding Streak · Best {streak.longestStreak}d
             </p>
           </div>
-          <div>
-            <p className="font-mono text-2xl font-bold text-cyan-300 tabular-nums">
+          <div className="px-6 py-5">
+            <p
+              data-testid="total-xp-value"
+              className="font-mono text-2xl font-bold text-[#B96D12] tabular-nums"
+            >
               {progress.xp} XP
             </p>
-            <p className="mt-1 text-sm text-slate-400">Earned Mastery Points</p>
+            <p className="mt-1 text-xs font-medium text-[#5A6C64]">Earned Mastery Points</p>
           </div>
         </div>
       </section>
 
+      {/* DAILY CHALLENGE FEATURE BAND */}
+      <div className="mx-auto max-w-7xl px-4 pb-12 sm:px-6 lg:px-8">
+        <DailyChallengeCard
+          daily={dailyChallenge}
+          isCompletedToday={isDailyCompletedToday}
+          totalDailyCount={progress.completedDailyChallenges.length}
+          onStartDailyChallenge={(problemId) => onOpenProblem(problemId, true)}
+        />
+      </div>
+
+      {/* DEDICATED WORKSPACE STUDIOS */}
+      <section className="mx-auto max-w-7xl border-t border-[#DCE4DA] px-4 py-14 sm:px-6 lg:px-8">
+        <div>
+          <p className="font-mono text-xs font-semibold text-[#0B6E4F]">Dedicated Workspace Pages</p>
+          <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-[#111C18] sm:text-4xl">
+            Four Focused Studios for Complete Mastery
+          </h2>
+          <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-[#4B5D55]">
+            Every discipline lives on its own dedicated page so you can study language mechanics,
+            visualize algorithms, solve problems, or race in 3D without distraction.
+          </p>
+        </div>
+
+        <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {studioPages.map((page) => (
+            <Tilt3DCard
+              key={page.section}
+              as="article"
+              maxTilt={5}
+              className="flex flex-col justify-between rounded-3xl p-6"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <div
+                    className={`${page.cubeClass} flex h-11 w-11 items-center justify-center rounded-2xl`}
+                  >
+                    {page.icon}
+                  </div>
+                  <span className="font-mono text-[11px] font-medium text-[#6D7E76] tabular-nums">
+                    {page.metric}
+                  </span>
+                </div>
+                <h3 className="mt-5 font-display text-lg font-bold text-[#111C18]">
+                  <span className="mr-1.5 font-mono text-xs text-[#81918A]">{page.index}</span>
+                  {page.title}
+                </h3>
+                <p className="mt-2 text-xs leading-relaxed text-[#4B5D55]">{page.description}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate(page.section)}
+                className={`mt-6 inline-flex items-center gap-1.5 text-xs font-bold transition-transform hover:translate-x-0.5 whitespace-nowrap ${page.ctaColor}`}
+              >
+                {page.cta}
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+            </Tilt3DCard>
+          ))}
+        </div>
+      </section>
+
       {/* THREE CURRICULUM PILLARS: FUNDAMENTALS (20) · OOP (20) · DSA (150) */}
-      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+      <section className="mx-auto max-w-7xl border-t border-[#DCE4DA] px-4 py-14 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-violet-400">
+            <p className="font-mono text-xs font-semibold text-[#0B6E4F]">
               Complete Dual-Language Roadmap
             </p>
-            <h2 className="mt-1.5 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+            <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-[#111C18] sm:text-4xl">
               Fundamentals, OOP &amp; Full DSA Curriculum
             </h2>
-            <p className="mt-2 max-w-2xl text-sm text-slate-300">
-              Every single question supports both C++ and JavaScript with instant browser-side test
-              verification—structured from zero to interview mastery.
+            <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-[#4B5D55]">
+              Every question supports both C++ and JavaScript with instant browser-side test
+              verification—structured from core syntax to interview mastery.
             </p>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('problems')}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-cyan-300 hover:text-cyan-200 whitespace-nowrap self-start sm:self-auto"
+            className="inline-flex items-center gap-1.5 self-start text-sm font-bold text-[#0B6E4F] transition-colors hover:text-[#08583F] sm:self-auto whitespace-nowrap"
           >
             Open Problem Arena
             <ArrowRight className="h-4 w-4" />
@@ -393,30 +407,36 @@ export const OverviewSection: React.FC<OverviewSectionProps> = ({
             const meta = TRACK_META[t.id];
             const pct = t.total > 0 ? Math.round((t.solved / t.total) * 100) : 0;
             return (
-              <article
+              <Tilt3DCard
                 key={t.id}
-                className={`flex flex-col justify-between rounded-2xl border bg-[#0E152B] p-6 transition ${t.accentBorder}`}
+                as="article"
+                maxTilt={4.5}
+                className="flex flex-col justify-between rounded-3xl p-6"
               >
                 <div>
                   <div className="flex items-center justify-between">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#060918] border border-slate-800">
+                    <div
+                      className={`${t.cubeClass} flex h-11 w-11 items-center justify-center rounded-2xl`}
+                    >
                       {t.icon}
                     </div>
                     <span className={`font-mono text-xs font-semibold tabular-nums ${t.accentText}`}>
                       {t.total} Questions · C++ &amp; JS
                     </span>
                   </div>
-                  <h3 className="mt-4 text-xl font-bold text-white">{meta.label}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-300">{meta.description}</p>
+                  <h3 className="mt-5 font-display text-xl font-bold text-[#111C18]">
+                    {meta.label}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[#4B5D55]">{meta.description}</p>
 
                   <div className="mt-5">
-                    <div className="flex items-center justify-between text-xs text-slate-400 tabular-nums">
+                    <div className="flex items-center justify-between text-xs font-medium text-[#6D7E76] tabular-nums">
                       <span>Progress</span>
-                      <span className="font-mono">
+                      <span className="font-mono font-semibold text-[#111C18]">
                         {t.solved}/{t.total} solved ({pct}%)
                       </span>
                     </div>
-                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-[#E5EBE3]">
                       <div
                         className={`h-full rounded-full ${t.accentBar} transition-all duration-200`}
                         style={{ width: `${pct}%` }}
@@ -425,41 +445,41 @@ export const OverviewSection: React.FC<OverviewSectionProps> = ({
                   </div>
                 </div>
 
-                <div className="mt-6 pt-4 border-t border-slate-800/80">
+                <div className="mt-6 border-t border-[#E6EDE4] pt-4">
                   <button
                     type="button"
                     onClick={() => onOpenProblemTrack(t.id)}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#060918] border border-slate-700/80 px-4 py-2.5 text-xs font-semibold text-white transition hover:border-cyan-400/60 hover:text-cyan-200"
+                    className="btn-3d-paper inline-flex w-full items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs"
                   >
                     Practice {meta.shortLabel} ({t.total})
-                    <ArrowRight className="h-3.5 w-3.5" />
+                    <ArrowRight className="h-3.5 w-3.5 text-[#0B6E4F]" />
                   </button>
                 </div>
-              </article>
+              </Tilt3DCard>
             );
           })}
         </div>
       </section>
 
-      {/* CODING GAMES SHOWCASE: CAR RACING & TEMPLE RUN */}
-      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 border-t border-indigo-950/80">
+      {/* 3D CODING ARCADE SHOWCASE */}
+      <section className="mx-auto max-w-7xl border-t border-[#DCE4DA] px-4 py-14 sm:px-6 lg:px-8">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-400">
-              Beginner · Fundamentals · OOP Only
+            <p className="font-mono text-xs font-semibold text-[#B96D12]">
+              Beginner · Fundamentals · OOP 3D Arcade
             </p>
-            <h2 className="mt-1.5 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
-              Code One Line to Race &amp; Run
+            <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-[#111C18] sm:text-4xl">
+              Code One Line to Race &amp; Run in 3D
             </h2>
-            <p className="mt-2 max-w-2xl text-sm text-slate-300">
-              Two high-energy 60fps arcade games where writing a single line of Beginner,
-              Fundamentals, or OOP code powers nitro boosts and temple parkour.
+            <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-[#4B5D55]">
+              Two playable Three.js 3D WebGL arcade games where writing a single line of C++ or
+              JavaScript ignites nitro boosts and clears temple obstacles.
             </p>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('games')}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-amber-300 hover:text-amber-200 whitespace-nowrap self-start sm:self-auto"
+            className="inline-flex items-center gap-1.5 self-start text-sm font-bold text-[#0B6E4F] transition-colors hover:text-[#08583F] sm:self-auto whitespace-nowrap"
           >
             Enter Arcade
             <ArrowRight className="h-4 w-4" />
@@ -468,11 +488,13 @@ export const OverviewSection: React.FC<OverviewSectionProps> = ({
 
         <div className="mt-8 grid gap-8 md:grid-cols-2">
           {featuredGames.map((game) => (
-            <article
+            <Tilt3DCard
               key={game.id}
-              className={`flex flex-col overflow-hidden rounded-2xl border bg-[#0E152B] transition ${game.borderClass}`}
+              as="article"
+              maxTilt={3.8}
+              className="flex flex-col overflow-hidden rounded-3xl"
             >
-              <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-slate-800/80 bg-[#060918]">
+              <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-[#E2EAE0] bg-[#ECF0EA]">
                 {!failedGames[game.id] ? (
                   <img
                     src={game.image}
@@ -484,275 +506,245 @@ export const OverviewSection: React.FC<OverviewSectionProps> = ({
                     className="h-full w-full object-cover"
                   />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-900 to-indigo-950">
-                    <Gamepad2 className="h-10 w-10 text-cyan-400" />
+                  <div className="flex h-full w-full items-center justify-center bg-[#ECF0EA]">
+                    <Gamepad2 className="h-10 w-10 text-[#0B6E4F]" />
                   </div>
                 )}
               </div>
 
               <div className="flex flex-1 flex-col justify-between p-6">
                 <div>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs font-medium text-[#6D7E76]">
                     {game.genre} <span aria-hidden="true">·</span> {game.concept}
                   </p>
-                  <h3 className="mt-2 text-xl font-bold text-white">{game.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-300">{game.description}</p>
+                  <h3 className="mt-2 font-display text-2xl font-bold text-[#111C18]">
+                    {game.title}
+                  </h3>
+                  <p className="mt-2 text-sm leading-relaxed text-[#4B5D55]">{game.description}</p>
                 </div>
 
-                <div className="mt-5 flex items-center justify-between pt-4 border-t border-slate-800/80">
-                  <span className="font-mono text-xs text-slate-400 tabular-nums">
-                    Best: <strong className="text-white">{game.best}</strong>
+                <div className="mt-5 flex items-center justify-between border-t border-[#E6EDE4] pt-4">
+                  <span className="font-mono text-xs font-medium text-[#6D7E76] tabular-nums">
+                    Best: <strong className="text-[#111C18]">{game.best}</strong>
                   </span>
                   <button
                     type="button"
                     onClick={() => onLaunchGame(game.id)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition hover:brightness-110 whitespace-nowrap ${game.ctaClass}`}
+                    className={`${game.btnClass} inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs whitespace-nowrap`}
                   >
                     <Play className="h-3.5 w-3.5 fill-current" />
                     Play Now
                   </button>
                 </div>
               </div>
-            </article>
+            </Tilt3DCard>
           ))}
         </div>
       </section>
 
-      {/* INTERACTIVE LANGUAGE TRACKS */}
-      <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8 border-t border-indigo-950/80">
-        <div className="grid gap-6 md:grid-cols-2">
-          <article className="flex flex-col justify-between rounded-2xl border border-cyan-500/20 bg-[#0E152B] p-6">
+      {/* LANGUAGE TRACKS + QUICK-START PROBLEMS + PERMANENT CREATOR HUB */}
+      <section className="mx-auto max-w-7xl border-t border-[#DCE4DA] px-4 py-14 pb-20 sm:px-6 lg:px-8">
+        <div className="mb-14 grid gap-6 md:grid-cols-2">
+          <Tilt3DCard
+            as="article"
+            maxTilt={4}
+            className="flex flex-col justify-between rounded-3xl p-6"
+          >
             <div>
-              <div className="flex items-center justify-between text-xs text-slate-400">
-                <span className="text-cyan-300 font-medium">C++ Core, OOP &amp; STL</span>
-                <span className="font-mono tabular-nums">
+              <div className="flex items-center justify-between text-xs text-[#6D7E76]">
+                <span className="font-semibold text-[#0B6E4F]">C++ Core, OOP &amp; STL</span>
+                <span className="font-mono font-medium tabular-nums">
                   {cppCompleted}/{cppLessons.length} completed
                 </span>
               </div>
-              <h3 className="mt-2 text-xl font-bold text-white">C++ Interactive Studio</h3>
-              <p className="mt-2 text-sm leading-relaxed text-slate-300">
+              <h3 className="mt-2.5 font-display text-2xl font-bold text-[#111C18]">
+                C++ Interactive Studio
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-[#4B5D55]">
                 Learn static types, pointers, vectors, OOP classes, and sliding-window STL patterns
                 with live execution right inside your browser.
               </p>
             </div>
-            <div className="mt-6 flex items-center justify-between pt-4 border-t border-slate-800/80">
-              <span className="text-xs text-slate-400">{cppLessons.length} guided lessons</span>
+            <div className="mt-6 flex items-center justify-between border-t border-[#E6EDE4] pt-4">
+              <span className="text-xs font-medium text-[#6D7E76]">
+                {cppLessons.length} guided lessons
+              </span>
               <button
                 type="button"
                 onClick={() => onOpenTrack('cpp')}
-                className="inline-flex items-center gap-2 rounded-xl bg-cyan-400/15 border border-cyan-400/35 px-4 py-2 text-xs font-semibold text-cyan-200 hover:bg-cyan-400 hover:text-slate-950 transition"
+                className="btn-3d-emerald inline-flex items-center gap-2 rounded-full px-5 py-2 text-xs"
               >
                 <Code2 className="h-3.5 w-3.5" />
                 Open C++ Lessons
               </button>
             </div>
-          </article>
+          </Tilt3DCard>
 
-          <article className="flex flex-col justify-between rounded-2xl border border-amber-500/20 bg-[#0E152B] p-6">
+          <Tilt3DCard
+            as="article"
+            maxTilt={4}
+            className="flex flex-col justify-between rounded-3xl p-6"
+          >
             <div>
-              <div className="flex items-center justify-between text-xs text-slate-400">
-                <span className="text-amber-300 font-medium">JavaScript ES2024 &amp; Algorithms</span>
-                <span className="font-mono tabular-nums">
+              <div className="flex items-center justify-between text-xs text-[#6D7E76]">
+                <span className="font-semibold text-[#B96D12]">
+                  JavaScript ES2024 &amp; Algorithms
+                </span>
+                <span className="font-mono font-medium tabular-nums">
                   {jsCompleted}/{jsLessons.length} completed
                 </span>
               </div>
-              <h3 className="mt-2 text-xl font-bold text-white">JavaScript Interactive Studio</h3>
-              <p className="mt-2 text-sm leading-relaxed text-slate-300">
+              <h3 className="mt-2.5 font-display text-2xl font-bold text-[#111C18]">
+                JavaScript Interactive Studio
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-[#4B5D55]">
                 Build fluency with closures, map/filter/reduce, destructuring, Maps/Sets, ES6
                 classes, and dynamic programming patterns.
               </p>
             </div>
-            <div className="mt-6 flex items-center justify-between pt-4 border-t border-slate-800/80">
-              <span className="text-xs text-slate-400">{jsLessons.length} guided lessons</span>
+            <div className="mt-6 flex items-center justify-between border-t border-[#E6EDE4] pt-4">
+              <span className="text-xs font-medium text-[#6D7E76]">
+                {jsLessons.length} guided lessons
+              </span>
               <button
                 type="button"
                 onClick={() => onOpenTrack('javascript')}
-                className="inline-flex items-center gap-2 rounded-xl bg-amber-400/15 border border-amber-400/35 px-4 py-2 text-xs font-semibold text-amber-200 hover:bg-amber-400 hover:text-slate-950 transition"
+                className="btn-3d-amber inline-flex items-center gap-2 rounded-full px-5 py-2 text-xs"
               >
                 <Terminal className="h-3.5 w-3.5" />
                 Open JS Lessons
               </button>
             </div>
-          </article>
+          </Tilt3DCard>
         </div>
-      </section>
 
-      {/* SPOTLIGHT PROBLEMS + LINKEDIN & GITHUB CONNECT SECTION */}
-      <section className="mx-auto max-w-7xl px-4 py-14 pb-20 sm:px-6 lg:px-8 border-t border-indigo-950/80">
+        {/* Quick-Start Problems Ledger */}
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
-            <h2 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+            <h2 className="font-display text-3xl font-bold tracking-tight text-[#111C18]">
               Quick-Start Problems
             </h2>
-            <p className="mt-1.5 text-sm text-slate-400">
+            <p className="mt-1.5 text-sm text-[#4B5D55]">
               Jump directly into a Fundamentals, OOP, or DSA problem in C++ or JavaScript.
             </p>
           </div>
           <button
             type="button"
             onClick={() => onNavigate('problems')}
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-cyan-300 hover:text-cyan-200 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 text-sm font-bold text-[#0B6E4F] transition-colors hover:text-[#08583F] whitespace-nowrap"
           >
             Browse all {PROBLEMS.length} problems
             <ArrowRight className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="mt-6 overflow-hidden rounded-2xl border border-slate-800 bg-[#0E152B] divide-y divide-slate-800/80">
+        <div className="card-3d mt-6 overflow-hidden rounded-3xl divide-y divide-[#E6EDE4]">
           {spotlightProblems.map((problem) => {
             const solved = progress.solvedProblems.includes(problem.id);
             return (
               <div
                 key={problem.id}
-                className="flex flex-col justify-between gap-3 px-5 py-4 sm:flex-row sm:items-center hover:bg-indigo-950/35 transition-colors"
+                className="flex flex-col justify-between gap-3 px-6 py-4 transition-colors hover:bg-[#F7FAF6] sm:flex-row sm:items-center"
               >
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 text-xs text-slate-400">
-                    <span className="font-mono tabular-nums">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-[#6D7E76]">
+                    <span className="font-mono font-semibold tabular-nums">
                       #{String(problem.number).padStart(3, '0')}
                     </span>
                     <span aria-hidden="true">·</span>
-                    <span className="capitalize text-cyan-300">{problem.track}</span>
+                    <span className="font-semibold text-[#0B6E4F]">
+                      {TRACK_META[problem.track].shortLabel}
+                    </span>
                     <span aria-hidden="true">·</span>
                     <span>{problem.topic}</span>
                     <span aria-hidden="true">·</span>
-                    <span
-                      className={
-                        problem.difficulty === 'Easy'
-                          ? 'text-emerald-400'
-                          : problem.difficulty === 'Medium'
-                            ? 'text-amber-400'
-                            : 'text-rose-400'
-                      }
-                    >
-                      {problem.difficulty}
-                    </span>
+                    <DifficultyBadge difficulty={problem.difficulty} size="xs" />
                     {solved && (
                       <>
                         <span aria-hidden="true">·</span>
-                        <span className="inline-flex items-center gap-1 text-emerald-400">
+                        <span className="inline-flex items-center gap-1 font-semibold text-[#0B6E4F]">
                           <CheckCircle2 className="h-3.5 w-3.5" />
                           Solved
                         </span>
                       </>
                     )}
                   </div>
-                  <h3 className="mt-1 text-base font-semibold text-white">{problem.title}</h3>
+                  <h3 className="mt-1.5 font-sans text-base font-bold text-[#111C18]">
+                    {problem.title}
+                  </h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => onOpenProblem(problem.id)}
-                  className="inline-flex items-center gap-1.5 self-start rounded-lg border border-slate-700 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:border-cyan-400/60 hover:text-cyan-200 sm:self-auto whitespace-nowrap"
+                  className="btn-3d-paper inline-flex items-center gap-1.5 self-start rounded-full px-4 py-2 text-xs sm:self-auto whitespace-nowrap"
                 >
                   Solve
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  <ArrowRight className="h-3.5 w-3.5 text-[#0B6E4F]" />
                 </button>
               </div>
             );
           })}
         </div>
 
-        {/* CREATOR CONNECT: LINKEDIN & GITHUB LINKS */}
-        <div className="mt-12 rounded-2xl border border-indigo-900/70 bg-gradient-to-r from-[#0E152B] via-[#131A38] to-[#0E152B] p-6 sm:p-8">
-          <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
+        {/* PERMANENT CREATOR HUB — ZABEEH ULLAH */}
+        <Tilt3DCard
+          as="section"
+          maxTilt={2.2}
+          aria-label="Built by Zabeeh Ullah"
+          data-testid="creator-links-hub"
+          className="mt-14 overflow-hidden rounded-3xl p-6 sm:p-8"
+        >
+          <div className="flex flex-col justify-between gap-6 border-b border-[#E6EDE4] pb-6 lg:flex-row lg:items-end">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-400">
-                Connect &amp; Open Source
+              <p className="font-mono text-xs font-semibold text-[#0B6E4F]">
+                Creator &amp; Engineering Profile
               </p>
-              <h2 className="mt-1.5 text-xl font-bold text-white sm:text-2xl">
-                Connect on LinkedIn &amp; GitHub
+              <h2 className="mt-2 font-display text-3xl font-bold tracking-tight text-[#111C18]">
+                Built by <span className="text-[#0B6E4F]">{CREATOR_PROFILE.name}</span>
               </h2>
-              <p className="mt-1.5 max-w-xl text-sm text-slate-300">
-                Explore repositories, share your progress, or customize your personal GitHub and
-                LinkedIn profile links below.
+              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#4B5D55]">
+                {CREATOR_PROFILE.role}. Explore the live portfolio, view the interactive resume,
+                browse open-source repositories on GitHub, or connect directly on LinkedIn.
               </p>
             </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <a
-                href={socialLinks.linkedin}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-xl bg-[#0A66C2] px-5 py-2.5 text-sm font-semibold text-white shadow-md hover:brightness-110 transition whitespace-nowrap"
-              >
-                <Linkedin className="h-4 w-4" />
-                LinkedIn
-                <ExternalLink className="h-3.5 w-3.5 opacity-80" />
-              </a>
-              <a
-                href={socialLinks.github}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-600 bg-[#060918] px-5 py-2.5 text-sm font-semibold text-white hover:border-cyan-400/60 hover:text-cyan-200 transition whitespace-nowrap"
-              >
-                <Github className="h-4 w-4" />
-                GitHub
-                <ExternalLink className="h-3.5 w-3.5 opacity-80" />
-              </a>
-              <button
-                type="button"
-                onClick={() => {
-                  setGithubDraft(socialLinks.github);
-                  setLinkedinDraft(socialLinks.linkedin);
-                  setEditingLinks((v) => !v);
-                }}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700/80 bg-[#0E152B] px-3.5 py-2.5 text-xs font-semibold text-slate-300 hover:border-violet-400/60 hover:text-white transition whitespace-nowrap"
-              >
-                <Edit3 className="h-3.5 w-3.5" />
-                {editingLinks ? 'Close' : 'Set My URLs'}
-              </button>
-            </div>
+            <p className="font-mono text-xs font-medium text-[#6D7E76] whitespace-nowrap">
+              Permanent Creator Links · 4 Channels
+            </p>
           </div>
 
-          {editingLinks && (
-            <form
-              onSubmit={handleSaveLinks}
-              className="mt-6 grid gap-4 border-t border-slate-800/80 pt-5 sm:grid-cols-2 lg:grid-cols-3"
-            >
-              <div>
-                <label
-                  htmlFor="linkedin-url-input"
-                  className="block text-xs font-medium text-slate-300"
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {PERMANENT_CREATOR_LINKS.map((link) => {
+              const cfg = CREATOR_LINK_STYLES[link.id];
+              const Icon = cfg.icon;
+              return (
+                <a
+                  key={link.id}
+                  href={link.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group flex flex-col justify-between rounded-2xl border border-[#DCE4DA] bg-[#F8FAF7] p-5 transition-all duration-150 hover:-translate-y-1 hover:border-[#0B6E4F]/50 hover:bg-[#FFFFFF] hover:shadow-md"
                 >
-                  LinkedIn Profile URL
-                </label>
-                <input
-                  id="linkedin-url-input"
-                  type="url"
-                  value={linkedinDraft}
-                  onChange={(e) => setLinkedinDraft(e.target.value)}
-                  placeholder="https://www.linkedin.com/in/your-handle"
-                  className="mt-1.5 w-full rounded-xl border border-slate-700 bg-[#060918] px-3.5 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="github-url-input"
-                  className="block text-xs font-medium text-slate-300"
-                >
-                  GitHub Profile URL
-                </label>
-                <input
-                  id="github-url-input"
-                  type="url"
-                  value={githubDraft}
-                  onChange={(e) => setGithubDraft(e.target.value)}
-                  placeholder="https://github.com/your-username"
-                  className="mt-1.5 w-full rounded-xl border border-slate-700 bg-[#060918] px-3.5 py-2 text-xs text-slate-100 placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
-                />
-              </div>
-              <div className="flex items-end">
-                <button
-                  type="submit"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-cyan-400 to-sky-500 px-5 text-xs font-bold text-slate-950 hover:brightness-110 transition"
-                >
-                  <Check className="h-3.5 w-3.5" />
-                  Save Profile Links
-                </button>
-              </div>
-            </form>
-          )}
-        </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div
+                      className={`${cfg.cubeClass} flex h-10 w-10 items-center justify-center rounded-xl`}
+                    >
+                      <Icon className="h-4 w-4" />
+                    </div>
+                    <ArrowUpRight className="h-4 w-4 text-[#81918A] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#0B6E4F]" />
+                  </div>
+                  <div className="mt-4">
+                    <p className="text-sm font-bold text-[#111C18] transition-colors group-hover:text-[#0B6E4F]">
+                      {link.label}
+                    </p>
+                    <p className="mt-1 text-xs leading-relaxed text-[#5A6C64]">
+                      {link.description}
+                    </p>
+                  </div>
+                </a>
+              );
+            })}
+          </div>
+        </Tilt3DCard>
       </section>
     </div>
   );

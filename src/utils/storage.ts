@@ -6,6 +6,7 @@ const SOCIAL_STORAGE_KEY = 'axiom_code_social_links_v1';
 export const DEFAULT_PROGRESS: UserProgress = {
   completedLessons: [],
   solvedProblems: [],
+  completedDailyChallenges: [],
   xp: 0,
   gameBestScores: {
     'turbo-racer': 0,
@@ -14,8 +15,8 @@ export const DEFAULT_PROGRESS: UserProgress = {
 };
 
 export const DEFAULT_SOCIAL_LINKS: SocialLinks = {
-  github: 'https://github.com/',
-  linkedin: 'https://www.linkedin.com/',
+  github: 'https://github.com/Zabeeh-Ullah-Dev',
+  linkedin: 'https://www.linkedin.com/in/zabeeh-ullah-1b6094382/',
 };
 
 export function loadProgress(): UserProgress {
@@ -27,6 +28,9 @@ export function loadProgress(): UserProgress {
     return {
       completedLessons: Array.isArray(parsed.completedLessons) ? parsed.completedLessons : [],
       solvedProblems: Array.isArray(parsed.solvedProblems) ? parsed.solvedProblems : [],
+      completedDailyChallenges: Array.isArray(parsed.completedDailyChallenges)
+        ? parsed.completedDailyChallenges
+        : [],
       xp: typeof parsed.xp === 'number' ? parsed.xp : 0,
       gameBestScores: {
         'turbo-racer': parsed.gameBestScores?.['turbo-racer'] ?? 0,

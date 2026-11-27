@@ -1,0 +1,1139 @@
+# PROJECT: CODEVERSE – 3D PROGRAMMING LEARNING & PRACTICE PLATFORM
+
+Act as an expert Senior MERN Stack Developer, Software Architect, 3D WebGL Developer, Competitive Programming Engineer, and Professional UI/UX Designer.
+
+I want you to design and develop a complete, premium-quality, immersive 3D programming education and coding challenge platform.
+
+The platform will help students learn programming from absolute beginner to advanced level through structured courses, practical examples, coding exercises, and hundreds of problem-solving challenges.
+
+The platform must cover three major learning paths:
+
+1. Programming Fundamentals
+2. Object-Oriented Programming (OOP)
+3. Data Structures and Algorithms (DSA)
+
+The DSA section must contain exactly 200 unique coding problems covering all important concepts, from beginner to advanced level.
+
+IMPORTANT: This is a frontend-only MERN stack project for now. Use React.js and frontend technologies. Do not implement Express.js, Node.js backend, MongoDB, or actual server-side authentication yet.
+
+Build the complete frontend with functional interactions, realistic educational content, localStorage persistence, and an architecture ready for future MERN integration.
+
+---
+
+# 1. TECHNOLOGY STACK
+
+Use:
+
+- React.js with Vite
+- JavaScript ES6+
+- Tailwind CSS
+- Three.js
+- React Three Fiber
+- Drei
+- Framer Motion
+- GSAP
+- React Router DOM
+- Lucide React
+- Monaco Editor
+- Zustand or Context API
+- Recharts
+- React Syntax Highlighter
+
+Use reusable components, clean architecture, and maintainable code.
+
+# 2. DESIGN DIRECTION – PREMIUM, REALISTIC AND HUMAN-DESIGNED
+
+The website must look like a professionally designed product created by an experienced design team.
+
+IMPORTANT: Avoid the typical AI-generated website appearance.
+
+Do not use:
+- Generic AI landing page layouts.
+- Excessive gradients everywhere.
+- Random floating glass cards.
+- Excessive neon effects.
+- Unnecessary glowing borders.
+- Repetitive card grids.
+- Oversized headings without hierarchy.
+- Generic stock illustrations.
+- Decorative elements that serve no purpose.
+- Excessive animations that distract from learning.
+
+Instead, take inspiration from premium developer platforms and products such as:
+
+- Linear
+- Vercel
+- Raycast
+- Stripe
+- LeetCode
+- Codewars
+- GitHub
+- Visual Studio Code
+
+Create an original visual identity combining professional developer tools with a subtle futuristic 3D environment.
+
+### Visual style
+
+- Dark professional interface.
+- Deep charcoal and midnight navy backgrounds.
+- Carefully controlled cyan, blue, and violet accents.
+- Sophisticated typography.
+- Clean spacing and visual hierarchy.
+- Subtle borders and shadows.
+- Realistic depth and lighting.
+- Minimal glass effects.
+- Carefully designed hover interactions.
+- Smooth page transitions.
+- Professional code editor appearance.
+
+### Actual 3D implementation
+
+Use Three.js and React Three Fiber for meaningful 3D elements.
+
+Include:
+- A subtle 3D hero environment.
+- A 3D interactive programming workspace.
+- Carefully designed 3D objects related to programming.
+- Subtle camera movement.
+- Depth-based visual effects.
+- Interactive 3D elements in selected sections.
+
+Do not force 3D into every component. The learning interface and coding workspace must prioritize usability.
+
+The result should feel like a real software product, not an AI-generated template.
+
+# 3. HOME PAGE
+
+Create a premium landing page.
+
+Main heading:
+
+"MASTER THE ART OF PROGRAMMING."
+
+Subtitle:
+
+"Learn programming fundamentals, master object-oriented concepts, and solve real-world algorithmic challenges."
+
+Include:
+
+- Professional 3D hero visualization.
+- Start Learning button.
+- Explore DSA button.
+- Daily Challenge button.
+- Learning path overview.
+- Platform statistics.
+- Featured coding problems.
+- Daily coding challenge preview.
+- Learning progress preview.
+- Professional footer.
+
+Display three main learning paths:
+
+1. Programming Fundamentals
+2. Object-Oriented Programming
+3. Data Structures and Algorithms
+
+Each path should have its own visual identity, description, number of lessons, difficulty, and progress indicator.
+
+# 4. LEARNING PATH 1 – PROGRAMMING FUNDAMENTALS
+
+Create a complete beginner-to-intermediate programming curriculum.
+
+The objective is to teach students programming from absolute zero.
+
+Cover all the following topics with comprehensive lessons and practice problems.
+
+### Module 1: Introduction to Programming
+- What is programming?
+- How computers execute programs.
+- Programming languages.
+- Compiler vs Interpreter.
+- Source code and machine code.
+- Introduction to C++ and JavaScript.
+
+### Module 2: Variables and Data Types
+- Variables.
+- Constants.
+- Integer.
+- Float.
+- Double.
+- Character.
+- Boolean.
+- Strings.
+- Type conversion.
+- Type casting.
+- Variable scope.
+
+### Module 3: Operators
+- Arithmetic operators.
+- Relational operators.
+- Logical operators.
+- Assignment operators.
+- Increment and decrement.
+- Bitwise operators.
+- Operator precedence.
+
+### Module 4: Input and Output
+- Console input.
+- Console output.
+- C++ cin and cout.
+- JavaScript prompt and console.
+- Formatting output.
+
+### Module 5: Conditional Statements
+- If statements.
+- If-else.
+- Nested if.
+- Else-if ladder.
+- Switch statements.
+- Ternary operator.
+- Real-world decision-making problems.
+
+### Module 6: Loops
+- For loops.
+- While loops.
+- Do-while loops.
+- Nested loops.
+- Infinite loops.
+- Break.
+- Continue.
+- Pattern printing.
+
+### Module 7: Functions
+- Function declaration.
+- Function definition.
+- Function calling.
+- Parameters and arguments.
+- Return values.
+- Default arguments.
+- Function overloading in C++.
+- Scope.
+- Recursion fundamentals.
+
+### Module 8: Arrays
+- One-dimensional arrays.
+- Two-dimensional arrays.
+- Array traversal.
+- Insertion.
+- Deletion.
+- Searching.
+- Updating.
+- Array-based problem-solving.
+
+### Module 9: Strings
+- String declaration.
+- String manipulation.
+- String traversal.
+- String comparison.
+- String searching.
+- Common string operations.
+
+### Module 10: Pointers and References (C++)
+- Introduction to pointers.
+- Memory addresses.
+- Pointer declaration.
+- Dereferencing.
+- Pointer arithmetic.
+- References.
+- Pointers and arrays.
+- Dynamic memory fundamentals.
+
+### Module 11: Additional Fundamentals
+- Structures.
+- Enumerations.
+- File handling.
+- Exception handling.
+- Debugging.
+- Basic memory management.
+- Problem-solving techniques.
+
+### Requirements for every topic
+
+Each topic must include:
+
+1. Clear explanation in simple English.
+2. Important definitions.
+3. Real-world examples.
+4. C++ code examples.
+5. JavaScript code examples.
+6. Explanation of every important line.
+7. Expected output.
+8. Common mistakes.
+9. Practice MCQs.
+10. Short coding exercises.
+11. Intermediate coding challenges.
+12. Advanced practice problems.
+13. Hints.
+14. Complete solutions.
+15. Time and space complexity where relevant.
+
+Provide enough exercises to ensure comprehensive coverage. Do not limit each topic to only one or two questions.
+
+# 5. LEARNING PATH 2 – OBJECT-ORIENTED PROGRAMMING
+
+Create a comprehensive OOP learning section.
+
+Teach OOP from beginner to advanced level.
+
+Cover:
+
+### Module 1: OOP Fundamentals
+- What is OOP?
+- Procedural vs Object-Oriented Programming.
+- Advantages of OOP.
+- Real-world applications.
+
+### Module 2: Classes and Objects
+- Classes.
+- Objects.
+- Attributes.
+- Methods.
+- Object creation.
+- Member functions.
+- Object lifecycle.
+
+### Module 3: Constructors and Destructors
+- Default constructor.
+- Parameterized constructor.
+- Copy constructor.
+- Constructor overloading.
+- Destructors.
+- Constructor initialization lists.
+
+### Module 4: Encapsulation
+- Data hiding.
+- Private members.
+- Public members.
+- Protected members.
+- Getters and setters.
+- Access modifiers.
+
+### Module 5: Inheritance
+- Single inheritance.
+- Multiple inheritance.
+- Multilevel inheritance.
+- Hierarchical inheritance.
+- Hybrid inheritance.
+- Constructor execution in inheritance.
+- Method overriding.
+
+### Module 6: Polymorphism
+- Compile-time polymorphism.
+- Runtime polymorphism.
+- Function overloading.
+- Operator overloading.
+- Function overriding.
+- Virtual functions.
+- Pure virtual functions.
+
+### Module 7: Abstraction
+- Abstract classes.
+- Interfaces and interface-like designs.
+- Abstract methods.
+- Implementation hiding.
+
+### Module 8: Advanced OOP
+- Static data members.
+- Static methods.
+- Friend functions.
+- Friend classes.
+- Composition.
+- Aggregation.
+- Association.
+- Dynamic binding.
+- Early and late binding.
+- Object relationships.
+
+### Module 9: Software Design Principles
+- SOLID principles.
+- Single Responsibility Principle.
+- Open-Closed Principle.
+- Liskov Substitution Principle.
+- Interface Segregation Principle.
+- Dependency Inversion Principle.
+- Introduction to design patterns.
+- Singleton.
+- Factory.
+- Observer.
+
+### OOP Practice
+
+Provide:
+
+- Beginner exercises.
+- Class and object creation challenges.
+- Constructor challenges.
+- Encapsulation exercises.
+- Inheritance challenges.
+- Polymorphism problems.
+- Real-world OOP projects.
+- MCQs.
+- Debugging exercises.
+- Code-output prediction questions.
+- Practical implementation challenges.
+
+Include examples such as:
+
+- Student Management System.
+- Bank Account System.
+- Library Management System.
+- Employee Management System.
+- Vehicle Rental System.
+- University Management System.
+
+Every concept must include C++ and JavaScript examples.
+
+Explain important differences between C++ and JavaScript OOP, especially inheritance, constructors, access control, and polymorphism.
+
+# 6. LEARNING PATH 3 – DATA STRUCTURES AND ALGORITHMS
+
+This is the most important section of the entire platform.
+
+Create exactly 200 unique DSA coding problems.
+
+The problems must cover every important DSA concept, progressing from beginner to advanced competitive programming level.
+
+Organize the problems by topic, difficulty, and learning order.
+
+### DSA problem distribution
+
+| Topic | Problems |
+|---|---:|
+| Complexity Analysis | 8 |
+| Arrays | 15 |
+| Strings | 12 |
+| Searching and Sorting | 15 |
+| Linked Lists | 12 |
+| Stacks and Queues | 12 |
+| Recursion and Backtracking | 12 |
+| Hashing | 10 |
+| Trees and BST | 18 |
+| Heaps and Priority Queues | 10 |
+| Graphs | 18 |
+| Greedy Algorithms | 10 |
+| Dynamic Programming | 18 |
+| Advanced Algorithms and Bit Manipulation | 10 |
+| **TOTAL** | **200** |
+
+Ensure the actual data contains exactly 200 unique problems. Where the topic examples below are fewer than the required count, add appropriate additional problems.
+
+### A. Complexity Analysis – 8 Problems
+
+Cover:
+- Time complexity.
+- Space complexity.
+- Big O notation.
+- Big Omega.
+- Big Theta.
+- Best, average, and worst cases.
+- Loop complexity.
+- Nested loop complexity.
+
+### B. Arrays – 15 Problems
+
+Cover:
+- Array traversal.
+- Maximum and minimum.
+- Reverse array.
+- Second largest element.
+- Remove duplicates.
+- Rotate array.
+- Move zeros.
+- Two Sum.
+- Maximum subarray sum.
+- Prefix sum.
+- Subarray sum.
+- Sliding window.
+- Missing number.
+- Merge sorted arrays.
+- Majority element.
+
+### C. Strings – 12 Problems
+
+Cover:
+- Reverse string.
+- Palindrome.
+- Anagram.
+- Character frequency.
+- Remove duplicate characters.
+- Longest common prefix.
+- Longest substring without repeating characters.
+- String compression.
+- Valid palindrome.
+- String rotation.
+- Pattern matching.
+- Group anagrams.
+
+### D. Searching and Sorting – 15 Problems
+
+Cover:
+- Linear search.
+- Binary search.
+- First and last occurrence.
+- Search in rotated sorted array.
+- Bubble sort.
+- Selection sort.
+- Insertion sort.
+- Merge sort.
+- Quick sort.
+- Counting sort.
+- Search insert position.
+- Find peak element.
+- Kth missing positive number.
+- Sort colors.
+- Merge intervals.
+
+### E. Linked Lists – 12 Problems
+
+Cover:
+- Singly linked list.
+- Doubly linked list.
+- Insertion.
+- Deletion.
+- Reverse linked list.
+- Middle node.
+- Cycle detection.
+- Remove cycle.
+- Merge sorted lists.
+- Remove Nth node.
+- Intersection.
+- Palindrome linked list.
+
+### F. Stacks and Queues – 12 Problems
+
+Cover:
+- Implement stack.
+- Implement queue.
+- Stack using queues.
+- Queue using stacks.
+- Valid parentheses.
+- Next greater element.
+- Min stack.
+- Circular queue.
+- Postfix evaluation.
+- Deque.
+- Daily temperatures.
+- Largest rectangle in histogram.
+
+### G. Recursion and Backtracking – 12 Problems
+
+Cover:
+- Factorial.
+- Fibonacci.
+- Sum of digits.
+- Power calculation.
+- Generate subsets.
+- Generate permutations.
+- N-Queens.
+- Sudoku solver.
+- Combination sum.
+- Rat in a maze.
+- Word search.
+- Generate parentheses.
+
+### H. Hashing – 10 Problems
+
+Cover:
+- Hash maps.
+- Frequency counting.
+- Two Sum using hashing.
+- Duplicate detection.
+- Group anagrams.
+- Longest consecutive sequence.
+- Subarray sum equals K.
+- First non-repeating character.
+- Intersection of arrays.
+- Isomorphic strings.
+
+### I. Trees and Binary Search Trees – 18 Problems
+
+Cover:
+- Binary tree representation.
+- Inorder traversal.
+- Preorder traversal.
+- Postorder traversal.
+- Level order traversal.
+- Tree height.
+- Maximum depth.
+- Minimum depth.
+- Diameter.
+- Balanced tree.
+- Validate BST.
+- Insert into BST.
+- Delete from BST.
+- Lowest common ancestor.
+- Root-to-leaf paths.
+- Symmetric tree.
+- Invert binary tree.
+- Maximum path sum.
+
+### J. Heaps and Priority Queues – 10 Problems
+
+Cover:
+- Min heap.
+- Max heap.
+- Heapify.
+- Heap sort.
+- Kth largest.
+- Kth smallest.
+- Top K frequent elements.
+- Merge K sorted lists.
+- Find median from data stream.
+- K closest points.
+
+### K. Graphs – 18 Problems
+
+Cover:
+- Graph representation.
+- Adjacency matrix.
+- Adjacency list.
+- BFS.
+- DFS.
+- Connected components.
+- Undirected cycle detection.
+- Directed cycle detection.
+- Topological sorting.
+- Shortest path.
+- Dijkstra.
+- Bellman-Ford.
+- Floyd-Warshall.
+- Minimum spanning tree.
+- Prim's algorithm.
+- Kruskal's algorithm.
+- Number of islands.
+- Bipartite graph.
+
+### L. Greedy Algorithms – 10 Problems
+
+Cover:
+- Activity selection.
+- Fractional knapsack.
+- Job sequencing.
+- Minimum coins.
+- Interval scheduling.
+- Gas station.
+- Jump game.
+- Assign cookies.
+- Non-overlapping intervals.
+- Minimum platforms.
+
+### M. Dynamic Programming – 18 Problems
+
+Cover:
+- Fibonacci with DP.
+- Climbing stairs.
+- House robber.
+- 0/1 knapsack.
+- Coin change.
+- Longest common subsequence.
+- Longest increasing subsequence.
+- Edit distance.
+- Matrix chain multiplication.
+- Unique paths.
+- Minimum path sum.
+- Subset sum.
+- Partition equal subset sum.
+- Word break.
+- Rod cutting.
+- Decode ways.
+- Maximum product subarray.
+- Target sum.
+
+### N. Advanced Algorithms and Bit Manipulation – 10 Problems
+
+Cover:
+- Bitwise operators.
+- Count set bits.
+- Single number.
+- Power of two.
+- XOR problems.
+- Trie implementation.
+- KMP pattern matching.
+- Disjoint set union.
+- Segment tree.
+- Binary indexed tree.
+
+# 7. MOST IMPORTANT: PROFESSIONAL TWO-PANEL CODING WORKSPACE
+
+This is one of the most important requirements.
+
+When a user opens any coding problem, display a professional coding interface with two main panels.
+
+**LEFT SIDE: CODE EDITOR AND RUNNER**
+
+**RIGHT SIDE: PROBLEM DESCRIPTION**
+
+Use a desktop split-screen layout.
+
+<example>
+LEFT PANEL                         RIGHT PANEL
+
+Code Editor                        Problem Description
+Language Selector                  Problem Title
+C++ / JavaScript                   Difficulty
+                                    Problem Statement
+#include<iostream>                  Input Format
+using namespace std;                Output Format
+                                    Constraints
+int main() {                        Example Input
+    // Write code here               Example Output
+    return 0;                       Explanation
+}                                   Hints
+                                    Solution
+[Run Code] [Submit]                 Test Cases
+</example>
+
+The editor must take approximately 55% of the available width and the problem panel approximately 45%.
+
+Allow users to resize both panels.
+
+On smaller screens, provide a responsive stacked or tabbed interface.
+
+### Code editor requirements
+
+Use Monaco Editor, similar to Visual Studio Code.
+
+Provide two supported programming languages:
+
+1. C++
+2. JavaScript
+
+### C++ starter template
+
+Whenever a user opens a C++ problem, initialize the editor with a proper C++ program structure.
+
+For example:
+
+#include <iostream>
+#include <vector>
+#include <string>
+#include <algorithm>
+using namespace std;
+
+int main() {
+
+    // Write your solution here
+
+    return 0;
+}
+
+For problems requiring additional data structures, provide appropriate standard library headers.
+
+Use the correct input/output structure for each problem.
+
+### JavaScript starter template
+
+When JavaScript is selected, automatically provide:
+
+// Write your solution here
+
+function solve() {
+
+    // Your code goes here
+
+}
+
+solve();
+
+For function-based problems, provide the correct function signature and expected return type instead of forcing every problem into a solve() structure.
+
+### Editor functionality
+
+Implement:
+
+- Syntax highlighting.
+- Autocomplete.
+- Line numbers.
+- Code indentation.
+- Bracket matching.
+- Error highlighting where available.
+- Code formatting.
+- Dark editor theme.
+- Font size controls.
+- Full-screen mode.
+- Reset code.
+- Copy code.
+- Save code locally.
+- Language switching.
+- Custom input.
+- Console output panel.
+
+### Run Code and Submit Solution
+
+Add two separate buttons:
+
+**Run Code:**
+- Run against sample test cases when a real execution service is unavailable.
+- Display sample input.
+- Display expected output.
+- Display demonstration output.
+- Show execution status clearly.
+
+**Submit Solution:**
+- Display submission status.
+- Show passed and failed test cases.
+- Display accepted, wrong answer, or execution error states as appropriate.
+
+IMPORTANT: Do not fake actual compilation. Since this is frontend-only, clearly distinguish simulated execution from real code execution.
+
+Design the application so a real sandbox or code execution API can be integrated later.
+
+# 8. PROBLEM DESCRIPTION PANEL
+
+The right panel should include tabs or sections:
+
+1. Description
+2. Examples
+3. Constraints
+4. Hints
+5. Solution
+6. Submissions
+
+Every problem must contain:
+
+- Unique problem ID.
+- Problem title.
+- Problem statement.
+- Difficulty.
+- Topic tags.
+- Problem description.
+- Input format.
+- Output format.
+- Constraints.
+- Sample inputs.
+- Sample outputs.
+- Explanations.
+- Hidden test case metadata for future integration.
+- Hints.
+- Complete C++ solution.
+- Complete JavaScript solution.
+- Time complexity.
+- Space complexity.
+
+# 9. HELP AND SOLUTION SYSTEM
+
+An important feature is helping students when they get stuck.
+
+Every problem should have a progressive hint and solution system.
+
+Do not reveal the complete solution immediately.
+
+Use the following structure:
+
+**Hint 1 – Understand the Problem**
+Give a small conceptual clue.
+
+**Hint 2 – Think About the Approach**
+Explain which algorithm or data structure might help.
+
+**Hint 3 – Step-by-Step Logic**
+Describe the solution approach without revealing all code.
+
+**Solution – Complete Explanation**
+Provide the complete solution.
+
+**C++ Solution**
+Provide clean, properly formatted C++ code.
+
+**JavaScript Solution**
+Provide clean, properly formatted JavaScript code.
+
+**Complexity Analysis**
+Explain time and space complexity.
+
+**Dry Run**
+Walk through the sample input step by step.
+
+Allow users to reveal each hint individually.
+
+Add a "I'm Stuck" button that opens the help panel.
+
+Add a "Show Solution" button with a confirmation step to avoid revealing answers accidentally.
+
+# 10. PROBLEM TRACKING
+
+Implement problem progress tracking.
+
+Each problem should have statuses:
+
+- Not Started.
+- Attempted.
+- Solved.
+- Bookmarked.
+
+Add filters:
+
+- All Problems.
+- Easy.
+- Medium.
+- Hard.
+- Solved.
+- Unsolved.
+- Bookmarked.
+
+Display:
+
+- Total problems.
+- Solved problems.
+- Attempted problems.
+- Remaining problems.
+- Success rate.
+- Topic-wise progress.
+
+Save all progress in localStorage.
+
+# 11. DAILY CODING CHALLENGE
+
+Create a daily coding challenge system.
+
+Features:
+
+- Daily problem.
+- Difficulty.
+- Daily streak.
+- Calendar.
+- XP points.
+- Challenge history.
+- Hints.
+- Solutions.
+- Completion tracking.
+
+The daily problem should be selected from the existing problem collection.
+
+Do not create duplicate problem records for daily challenges.
+
+# 12. LEARNING DASHBOARD
+
+Create a professional dashboard displaying:
+
+- Total lessons completed.
+- Total coding problems solved.
+- DSA progress.
+- Fundamentals progress.
+- OOP progress.
+- Daily streak.
+- Learning hours.
+- Weekly activity.
+- Recently attempted problems.
+- Bookmarked problems.
+- Recommended lessons.
+- Skill development analytics.
+
+Use meaningful charts and progress indicators.
+
+# 13. SEARCH AND FILTERING
+
+Provide global search across:
+
+- Programming lessons.
+- OOP concepts.
+- DSA problems.
+- Coding challenges.
+
+Allow filtering by:
+
+- Topic.
+- Difficulty.
+- Programming language.
+- Completion status.
+
+Ensure search and filters work correctly.
+
+# 14. RESPONSIVE DESIGN
+
+The entire platform must be responsive.
+
+Desktop:
+- Full split-screen coding workspace.
+- Sidebar navigation.
+- Professional dashboard.
+
+Tablet:
+- Collapsible navigation.
+- Resizable workspace where practical.
+
+Mobile:
+- Bottom navigation or compact menu.
+- Stacked coding workspace.
+- Editor and problem description tabs.
+- Touch-friendly controls.
+
+# 15. PERSONAL BRANDING AND SOCIAL LINKS
+
+Add a professional creator profile and footer.
+
+Creator name: Zabeeh Ullah
+
+Professional designation:
+
+Software Engineer | Web Developer | BS Computer Science Student
+
+Add these links:
+
+GitHub:
+https://github.com/Zabeeh-Ullah-Dev
+
+LinkedIn:
+https://www.linkedin.com/in/zabeeh-ullah-1b6094382/
+
+Portfolio:
+https://zabeeh-ullah-dev.github.io/zabeeh-ullah-cv/
+
+Email:
+zabeehullah2005@gmail.com
+
+Use appropriate Lucide social icons and professional hover interactions.
+
+Footer text:
+
+"Built for developers who believe in continuous learning and problem-solving."
+
+# 16. FRONTEND ARCHITECTURE
+
+Use this scalable folder structure:
+
+src/
+  assets/
+  components/
+    common/
+    layout/
+    3d/
+    editor/
+    problems/
+    learning/
+    dashboard/
+  pages/
+    Home.jsx
+    Learn.jsx
+    Fundamentals.jsx
+    OOP.jsx
+    DSA.jsx
+    ProblemWorkspace.jsx
+    DailyChallenge.jsx
+    Dashboard.jsx
+    Profile.jsx
+  data/
+    fundamentals/
+    oop/
+    dsa/
+      complexity.js
+      arrays.js
+      strings.js
+      searchingSorting.js
+      linkedLists.js
+      stacksQueues.js
+      recursion.js
+      hashing.js
+      trees.js
+      heaps.js
+      graphs.js
+      greedy.js
+      dynamicProgramming.js
+      advanced.js
+    dailyChallenges.js
+  hooks/
+  store/
+  utils/
+  styles/
+  App.jsx
+  main.jsx
+
+Separate the 200 DSA problems into well-organized data files.
+
+Create reusable components for the problem workspace, code editor, language selector, hints, solutions, and progress tracking.
+
+# 17. CONTENT QUALITY REQUIREMENTS
+
+This is an educational platform, not just a website design project.
+
+All learning material must be technically correct.
+
+Requirements:
+
+- No duplicate DSA questions.
+- No meaningless placeholder problems.
+- No incomplete code solutions.
+- No incorrect expected outputs.
+- No missing problem descriptions.
+- No empty learning modules.
+- No fake compilation claims.
+- Every problem must have C++ and JavaScript solutions.
+- Every problem must have relevant sample test cases.
+- Every topic must have multiple practice exercises.
+- Difficulty must increase gradually.
+- Solutions must explain the logic, not just provide code.
+
+For C++ solutions, use appropriate standard headers and standard C++ syntax.
+
+For JavaScript solutions, use modern ES6+ syntax.
+
+Keep the educational explanations beginner-friendly but technically accurate.
+
+# 18. DEVELOPMENT EXECUTION PLAN
+
+Build the platform in the following phases:
+
+Phase 1:
+Set up the React + Vite project, install dependencies, and create the professional design system.
+
+Phase 2:
+Build the home page, navigation, layout, and subtle 3D environment.
+
+Phase 3:
+Implement the complete Programming Fundamentals learning path.
+
+Phase 4:
+Implement the complete OOP learning path.
+
+Phase 5:
+Create the 200 unique DSA problems with complete educational content and solutions in both C++ and JavaScript.
+
+Phase 6:
+Build the split-screen coding workspace using Monaco Editor.
+
+Phase 7:
+Implement hints, solutions, problem tracking, and localStorage persistence.
+
+Phase 8:
+Build the dashboard, analytics, daily challenge, and search.
+
+Phase 9:
+Test all features, navigation, layouts, data integrity, and responsiveness.
+
+Do not stop after building the landing page.
+
+Do not replace required functionality with static mockup screenshots.
+
+# 19. FINAL ACCEPTANCE CRITERIA
+
+The finished website must have:
+
+- A premium and original 3D visual identity.
+- Complete Programming Fundamentals curriculum.
+- Complete OOP curriculum.
+- Exactly 200 unique DSA problems.
+- All major DSA topics covered.
+- C++ and JavaScript support.
+- Monaco code editor.
+- Correct C++ starter templates.
+- Correct JavaScript starter templates.
+- Left-side editor and right-side problem description on desktop.
+- Resizable split-screen panels.
+- Progressive hints.
+- Complete C++ solutions.
+- Complete JavaScript solutions.
+- Sample inputs and outputs.
+- Problem difficulty and topic filters.
+- Daily coding challenge.
+- Learning dashboard.
+- Progress tracking.
+- Bookmarks.
+- LocalStorage persistence.
+- Responsive design.
+- My GitHub, LinkedIn, portfolio, and email links.
+
+The final product should feel like a premium developer education platform, combining the usability of LeetCode, the learning experience of Codecademy, and the design quality of Linear and Vercel.
+
+Prioritize educational quality, genuine usability, polished visual design, and clean software architecture.
+
+Start developing the complete application now. Build it step by step, verify each phase, and ensure that the final result is fully navigable and functional on the frontend.

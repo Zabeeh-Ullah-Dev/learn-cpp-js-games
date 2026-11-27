@@ -1,10 +1,10 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import * as THREE from 'three';
 import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
   Flame,
-  Heart,
   Pause,
   Play,
   RotateCcw,
@@ -20,6 +20,22 @@ import {
   validateOneLineCode,
   type OneLineChallenge,
 } from '../../games/codingGameChallenges';
+import {
+  RUNNER_LANE_WIDTH,
+  checkRelicPickup,
+  clampLane,
+  computeJumpArcY,
+  laneToWorldX,
+  resolveTempleHazard,
+  shuffleQuickChips,
+} from '../../games/gameSimulation';
+import {
+  buildRunnerCharacterRig,
+  createContactShadowTexture,
+  createFrameScheduler,
+  createStudioRenderer,
+  createTempleStoneTexture,
+} from '../../games/threeGameUtils';
 import {
   isSoundMuted,
   playCrash,
@@ -38,32 +54,34 @@ interface CipherRunnerGameProps {
 type GameState = 'title' | 'playing' | 'paused' | 'gameover';
 type HazardKind = 'chasm' | 'arch' | 'gate';
 
-interface TempleHazard {
-  id: number;
-  kind: HazardKind;
-  z: number; // 0 (horizon) -> 1.05 (past runner)
-  cleared: boolean;
-  hit: boolean;
-}
-
-interface RelicCoin {
-  id: number;
+interface RelicEntity {
+  active: boolean;
   lane: number;
   z: number;
-  collected: boolean;
+  mesh: THREE.Mesh;
+  shadow: THREE.Mesh;
 }
 
-interface DustParticle {
+interface BurstParticle3D {
   active: boolean;
   x: number;
   y: number;
+  z: number;
   vx: number;
   vy: number;
+  vz: number;
   life: number;
   maxLife: number;
-  color: string;
-  size: number;
+  scale: number;
+  colorHex: number;
 }
+
+const RELIC_POOL_SIZE = 7;
+const PARTICLE_POOL_SIZE = 64;
+const HAZARD_SPAWN_Z = -84;
+
+const _dummy = new THREE.Object3D();
+const _color = new THREE.Color();
 
 function hazardActionLabel(kind: HazardKind): string {
   if (kind === 'chasm') return 'JUMP CHASM';
@@ -71,13 +89,9 @@ function hazardActionLabel(kind: HazardKind): string {
   return 'DASH RUNE GATE';
 }
 
-function shuffleOptions(chips: string[], seed: number): string[] {
-  const arr = [...chips];
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.abs((seed * 29 + i * 13) % (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
+function pickNextHazardKind(idx: number): HazardKind {
+  const kinds: HazardKind[] = ['chasm', 'arch', 'gate'];
+  return kinds[idx % kinds.length];
 }
 
 export const CipherRunnerGame: React.FC<CipherRunnerGameProps> = ({
@@ -97,25 +111,31 @@ export const CipherRunnerGame: React.FC<CipherRunnerGameProps> = ({
   const [streak, setStreak] = useState(0);
   const [relics, setRelics] = useState(0);
   const [activeHazardKind, setActiveHazardKind] = useState<HazardKind>('chasm');
+  const [hazardClearedUi, setHazardClearedUi] = useState(false);
 
   const [challengeIdx, setChallengeIdx] = useState(0);
   const [codeInput, setCodeInput] = useState('');
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const mountRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const gameStateRef = useRef<GameState>('title');
+  const onScoreUpdateRef = useRef(onScoreUpdate);
+  onScoreUpdateRef.current = onScoreUpdate;
 
-  const challenges = getChallengesFor(language, tier);
+  const challenges = useMemo(() => getChallengesFor(language, tier), [language, tier]);
   const activeChallenge: OneLineChallenge =
     challenges[challengeIdx % challenges.length] ?? getChallengesFor('javascript', 'beginner')[0];
-  const displayChips = shuffleOptions(activeChallenge.quickChips, challengeIdx + 7);
+  const displayChips = useMemo(
+    () => shuffleQuickChips(activeChallenge.quickChips, challengeIdx + 7),
+    [activeChallenge.quickChips, challengeIdx]
+  );
 
   const simRef = useRef({
     lane: 1,
-    visualLane: 1,
-    runPhase: 0,
-    bridgeOffset: 0,
-    speed: 0.25, // z units/sec for temple hazards
+    visualX: 0,
+    runDistancePhase: 0,
+    speedMps: 15.5,
     distance: 0,
     score: 0,
     lives: 3,
@@ -123,91 +143,72 @@ export const CipherRunnerGame: React.FC<CipherRunnerGameProps> = ({
     relics: 0,
     actionAnim: 'run' as 'run' | 'jump' | 'slide' | 'dash',
     actionTimer: 0,
-    shakeTimer: 0,
-    nextId: 1,
-    hazard: { id: 1, kind: 'chasm' as HazardKind, z: 0.14, cleared: false, hit: false } as TempleHazard,
-    coins: [] as RelicCoin[],
-    coinCooldown: 0.7,
-    particles: Array.from({ length: 64 }, (): DustParticle => ({
-      active: false,
-      x: 0,
-      y: 0,
-      vx: 0,
-      vy: 0,
-      life: 0,
-      maxLife: 1,
-      color: '#F59E0B',
-      size: 3,
-    })),
+    actionDuration: 0.9,
+    invulnTimer: 0,
+    hitstopTimer: 0,
+    trauma: 0,
+    hazardSeq: 1,
+    hazardKind: 'chasm' as HazardKind,
+    hazardZ: -64,
+    hazardCleared: false,
+    hazardHit: false,
+    relicCooldown: 0.85,
     hudAccum: 0,
+    resetRequested: false,
+    pendingBursts: [] as { x: number; y: number; z: number; count: number; color: number }[],
   });
 
   useEffect(() => {
+    gameStateRef.current = gameState;
     document.body.dataset.state = gameState;
     return () => {
       delete document.body.dataset.state;
     };
   }, [gameState]);
 
-  const spawnBurst = useCallback((x: number, y: number, count: number, color: string) => {
-    const pool = simRef.current.particles;
-    let n = 0;
-    for (let i = 0; i < pool.length && n < count; i++) {
-      if (!pool[i].active) {
-        pool[i].active = true;
-        pool[i].x = x + (Math.random() - 0.5) * 32;
-        pool[i].y = y + (Math.random() - 0.5) * 16;
-        pool[i].vx = (Math.random() - 0.5) * 180;
-        pool[i].vy = -60 - Math.random() * 140;
-        pool[i].life = 0.4 + Math.random() * 0.35;
-        pool[i].maxLife = pool[i].life;
-        pool[i].color = color;
-        pool[i].size = 2.5 + Math.random() * 3.5;
-        n++;
-      }
-    }
+  const queueBurst = useCallback((x: number, y: number, z: number, count: number, color: number) => {
+    simRef.current.pendingBursts.push({ x, y, z, count, color });
   }, []);
 
-  const pickNextHazardKind = (idx: number): HazardKind => {
-    const kinds: HazardKind[] = ['chasm', 'arch', 'gate'];
-    return kinds[idx % kinds.length];
-  };
-
   const startRun = useCallback(() => {
-    const firstKind: HazardKind = 'chasm';
-    simRef.current = {
-      ...simRef.current,
-      lane: 1,
-      visualLane: 1,
-      runPhase: 0,
-      bridgeOffset: 0,
-      speed: 0.145,
-      distance: 0,
-      score: 0,
-      lives: 3,
-      streak: 0,
-      relics: 0,
-      actionAnim: 'run',
-      actionTimer: 0,
-      shakeTimer: 0,
-      nextId: 2,
-      hazard: { id: 1, kind: firstKind, z: 0.08, cleared: false, hit: false },
-      coins: [
-        { id: 101, lane: 0, z: 0.32, collected: false },
-        { id: 102, lane: 2, z: 0.56, collected: false },
-      ],
-      coinCooldown: 0.9,
-      hudAccum: 0,
-    };
+    const sim = simRef.current;
+    sim.lane = 1;
+    sim.visualX = 0;
+    sim.runDistancePhase = 0;
+    sim.speedMps = 14.5;
+    sim.distance = 0;
+    sim.score = 0;
+    sim.lives = 3;
+    sim.streak = 0;
+    sim.relics = 0;
+    sim.actionAnim = 'run';
+    sim.actionTimer = 0;
+    sim.actionDuration = 0.92;
+    sim.invulnTimer = 0;
+    sim.hitstopTimer = 0;
+    sim.trauma = 0;
+    sim.hazardSeq = 1;
+    sim.hazardKind = 'chasm';
+    sim.hazardZ = -34;
+    sim.hazardCleared = false;
+    sim.hazardHit = false;
+    sim.relicCooldown = 0.7;
+    sim.hudAccum = 0;
+    sim.resetRequested = true;
+    sim.pendingBursts = [];
+
     setScore(0);
     setDistanceM(0);
     setLives(3);
     setStreak(0);
     setRelics(0);
-    setActiveHazardKind(firstKind);
+    setActiveHazardKind('chasm');
+    setHazardClearedUi(false);
     setChallengeIdx(0);
     setCodeInput('');
     setFeedback(null);
+    gameStateRef.current = 'playing';
+    document.body.dataset.state = 'playing';
     setGameState('playing');
     playTick();
     setTimeout(() => inputRef.current?.focus(), 40);
@@ -217,32 +218,36 @@ export const CipherRunnerGame: React.FC<CipherRunnerGameProps> = ({
     if (autoStart) startRun();
   }, [autoStart, startRun]);
 
-  const moveLane = useCallback(
-    (delta: -1 | 1) => {
-      if (gameState !== 'playing') return;
-      simRef.current.lane = Math.max(0, Math.min(2, simRef.current.lane + delta));
+  const moveLane = useCallback((delta: -1 | 1) => {
+    if (gameStateRef.current !== 'playing') return;
+    const next = clampLane(simRef.current.lane + delta);
+    if (next !== simRef.current.lane) {
+      simRef.current.lane = next;
       playTick();
-    },
-    [gameState]
-  );
+    }
+  }, []);
 
   const submitCode = useCallback(
     (rawCode: string) => {
-      if (gameState !== 'playing') return;
+      if (gameStateRef.current !== 'playing') return;
       const valid = validateOneLineCode(rawCode, activeChallenge);
       const sim = simRef.current;
 
       if (valid) {
         sim.streak += 1;
-        const kind = sim.hazard.kind;
-        sim.hazard.cleared = true;
+        const kind = sim.hazardKind;
+        sim.hazardCleared = true;
         sim.actionAnim = kind === 'chasm' ? 'jump' : kind === 'arch' ? 'slide' : 'dash';
-        sim.actionTimer = 0.85;
+        sim.actionDuration = 0.95;
+        sim.actionTimer = sim.actionDuration;
         const pts = computeRunnerScoreGain(sim.streak, true);
         sim.score += pts;
-        sim.speed = Math.min(0.24, sim.speed + 0.004);
+        sim.speedMps = Math.min(24.5, sim.speedMps + 0.45);
+        sim.trauma = Math.min(0.4, sim.trauma + 0.14);
+
         setScore(Math.round(sim.score));
         setStreak(sim.streak);
+        setHazardClearedUi(true);
         setFeedback({
           ok: true,
           text: `${hazardActionLabel(kind)} CLEARED +${pts} pts · ${activeChallenge.conceptNote}`,
@@ -250,35 +255,55 @@ export const CipherRunnerGame: React.FC<CipherRunnerGameProps> = ({
         setCodeInput('');
         setChallengeIdx((i) => i + 1);
         playNitro();
-        const canvas = canvasRef.current;
-        if (canvas) {
-          spawnBurst(canvas.width * 0.5, canvas.height * 0.76, 18, '#F59E0B');
-          spawnBurst(canvas.width * 0.5, canvas.height * 0.76, 10, '#22D3EE');
-        }
+        queueBurst(sim.visualX, 1.3, 0, 18, 0xf59e0b);
+        queueBurst(sim.visualX, 1.4, -0.4, 10, 0x38bdf8);
       } else {
         sim.streak = 0;
-        sim.shakeTimer = 0.25;
+        sim.trauma = Math.min(0.65, sim.trauma + 0.3);
         setStreak(0);
         setFeedback({
           ok: false,
-          text: `Rune rejected! Try: ${activeChallenge.exampleAnswer}`,
+          text: `Rune rejected — try: ${activeChallenge.exampleAnswer}`,
         });
         playCrash();
+        queueBurst(sim.visualX, 1.2, 0, 12, 0xf95738);
       }
       inputRef.current?.focus();
     },
-    [activeChallenge, gameState, spawnBurst]
+    [activeChallenge, queueBurst]
   );
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (gameState === 'playing') setGameState('paused');
-        else if (gameState === 'paused') setGameState('playing');
+      const state = gameStateRef.current;
+      const focused = document.activeElement === inputRef.current;
+
+      if (state === 'title' && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        startRun();
         return;
       }
-      if (gameState !== 'playing') return;
-      const focused = document.activeElement === inputRef.current;
+
+      if (e.key === 'Escape' || (!focused && (e.key === 'p' || e.key === 'P'))) {
+        if (state === 'playing') {
+          e.preventDefault();
+          setGameState('paused');
+        } else if (state === 'paused') {
+          e.preventDefault();
+          setGameState('playing');
+        }
+        return;
+      }
+
+      if (!focused && (e.key === 'm' || e.key === 'M')) {
+        const next = !isSoundMuted();
+        setMuted(next);
+        setSoundMuted(next);
+        return;
+      }
+
+      if (state !== 'playing') return;
+
       if (e.key === 'ArrowLeft' && (!focused || codeInput.length === 0)) {
         e.preventDefault();
         moveLane(-1);
@@ -293,110 +318,584 @@ export const CipherRunnerGame: React.FC<CipherRunnerGameProps> = ({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [gameState, codeInput.length, moveLane]);
+  }, [codeInput.length, moveLane, startRun]);
 
-  // 60fps Temple Bridge Renderer & Simulation
+  // Mount Three.js 3D Golden Temple Causeway ONCE
   useEffect(() => {
-    let rafId = 0;
-    let lastTs = performance.now();
+    const container = mountRef.current;
+    if (!container) return;
 
-    const frame = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
-      lastTs = now;
+    let bundle: ReturnType<typeof createStudioRenderer>;
+    try {
+      bundle = createStudioRenderer(
+        container,
+        0xf5c88c,
+        0.0068,
+        'Cipher Runner 3D WebGL temple causeway'
+      );
+    } catch {
+      return;
+    }
 
-      const canvas = canvasRef.current;
-      if (!canvas) {
-        rafId = requestAnimationFrame(frame);
-        return;
-      }
+    const { renderer, scene, envTarget, isSoftwareGl } = bundle;
+    const width = Math.max(container.clientWidth, 320);
+    const height = Math.max(container.clientHeight, 320);
 
-      const rect = canvas.getBoundingClientRect();
-      const targetW = Math.max(640, Math.floor(rect.width));
-      const targetH = Math.max(360, Math.floor(rect.height));
-      if (canvas.width !== targetW || canvas.height !== targetH) {
-        canvas.width = targetW;
-        canvas.height = targetH;
+    const camera = new THREE.PerspectiveCamera(50, width / height, 0.1, 200);
+    camera.position.set(0, 4.1, 7.6);
+    camera.lookAt(0, 1.35, -14);
+
+    // Calibrated Warm Golden-Hour Canyon Lighting (rich sandstone contrast, zero washout)
+    const hemi = new THREE.HemisphereLight(0xfef3c7, 0x7c431f, 0.85);
+    scene.add(hemi);
+
+    const sun = new THREE.DirectionalLight(0xffe9b5, 1.6);
+    sun.position.set(16, 22, 10);
+    if (!isSoftwareGl) {
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(1024, 1024);
+      sun.shadow.camera.near = 2;
+      sun.shadow.camera.far = 70;
+      sun.shadow.camera.left = -15;
+      sun.shadow.camera.right = 15;
+      sun.shadow.camera.top = 18;
+      sun.shadow.camera.bottom = -26;
+      sun.shadow.bias = -0.0005;
+      sun.shadow.normalBias = 0.02;
+    }
+    scene.add(sun);
+
+    const coolBounce = new THREE.DirectionalLight(0x34d399, 0.52);
+    coolBounce.position.set(-14, 7, -14);
+    scene.add(coolBounce);
+
+    const geometries: THREE.BufferGeometry[] = [];
+    const materials: THREE.Material[] = [];
+    const textures: THREE.Texture[] = [];
+
+    const maxAniso = renderer.capabilities.getMaxAnisotropy();
+    const stoneTex = createTempleStoneTexture(maxAniso);
+    const shadowTex = createContactShadowTexture('rgba(46, 22, 8, 0.55)');
+    textures.push(stoneTex, shadowTex);
+
+    // 1. Deep Sunlit Terracotta Canyon Valley Floor
+    const canyonGeo = new THREE.PlaneGeometry(240, 240);
+    const canyonMat = new THREE.MeshStandardMaterial({
+      color: 0xb97442,
+      roughness: 0.94,
+      metalness: 0.0,
+    });
+    geometries.push(canyonGeo);
+    materials.push(canyonMat);
+    const canyonFloor = new THREE.Mesh(canyonGeo, canyonMat);
+    canyonFloor.rotation.x = -Math.PI / 2;
+    canyonFloor.position.set(0, -6.8, -68);
+    scene.add(canyonFloor);
+
+    // 2. Elevated Carved-Sandstone Temple Causeway
+    const bridgeW = 8.4;
+    const bridgeLen = 195;
+    const bridgeGeo = new THREE.BoxGeometry(bridgeW, 1.4, bridgeLen);
+    const bridgeTopMat = new THREE.MeshStandardMaterial({
+      map: stoneTex,
+      color: 0xffffff,
+      roughness: 0.78,
+      metalness: 0.05,
+    });
+    const stoneSideMat = new THREE.MeshStandardMaterial({
+      color: 0x9c6e42,
+      roughness: 0.85,
+      metalness: 0.05,
+    });
+    geometries.push(bridgeGeo);
+    materials.push(bridgeTopMat, stoneSideMat);
+    const bridge = new THREE.Mesh(bridgeGeo, [
+      stoneSideMat,
+      stoneSideMat,
+      bridgeTopMat,
+      stoneSideMat,
+      stoneSideMat,
+      stoneSideMat,
+    ]);
+    bridge.position.set(0, -0.7, -70);
+    bridge.receiveShadow = !isSoftwareGl;
+    scene.add(bridge);
+
+    // Sculpted Gold & Stone Side Balustrades
+    const curbGeo = new THREE.BoxGeometry(0.45, 0.55, bridgeLen);
+    const goldMat = new THREE.MeshPhysicalMaterial({
+      color: 0xf59e0b,
+      roughness: 0.22,
+      metalness: 0.72,
+      clearcoat: 0.9,
+    });
+    geometries.push(curbGeo);
+    materials.push(goldMat);
+    for (const side of [-1, 1]) {
+      const curb = new THREE.Mesh(curbGeo, stoneSideMat);
+      curb.position.set(side * (bridgeW * 0.5 + 0.2), 0.275, -70);
+      scene.add(curb);
+    }
+
+    // 3. Scrolling Instanced 3D Temple Torch Obelisk Pillars
+    const pillarCount = 26;
+    const pillarSpacing = 14;
+    const obeliskGeo = new THREE.BoxGeometry(0.95, 4.8, 0.95);
+    obeliskGeo.translate(0, 2.4, 0);
+    const brazierGeo = new THREE.OctahedronGeometry(0.46, 0);
+    brazierGeo.translate(0, 5.4, 0);
+    const obeliskMat = new THREE.MeshStandardMaterial({
+      color: 0xb08250,
+      roughness: 0.78,
+      metalness: 0.08,
+    });
+    const flameCrystalMat = new THREE.MeshStandardMaterial({
+      color: 0x10b981,
+      emissive: 0x059669,
+      emissiveIntensity: 1.2,
+      roughness: 0.15,
+    });
+    geometries.push(obeliskGeo, brazierGeo);
+    materials.push(obeliskMat, flameCrystalMat);
+
+    const obeliskInst = new THREE.InstancedMesh(obeliskGeo, obeliskMat, pillarCount);
+    const brazierInst = new THREE.InstancedMesh(brazierGeo, flameCrystalMat, pillarCount);
+    obeliskInst.frustumCulled = false;
+    brazierInst.frustumCulled = false;
+    scene.add(obeliskInst, brazierInst);
+
+    const pillarData: { x: number; z: number }[] = [];
+    for (let i = 0; i < pillarCount; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const row = Math.floor(i / 2);
+      pillarData.push({
+        x: side * (bridgeW * 0.5 + 0.95),
+        z: 6 - row * pillarSpacing,
+      });
+    }
+
+    // 4. Distant Sculpted 3D Terracotta Pyramids & Golden Sun Disc
+    const pyramidGeo = new THREE.ConeGeometry(18, 26, 4);
+    const pyramidMat = new THREE.MeshStandardMaterial({
+      color: 0x9f5d32,
+      roughness: 0.86,
+      flatShading: true,
+    });
+    geometries.push(pyramidGeo);
+    materials.push(pyramidMat);
+    const landmarks: [number, number, number][] = [
+      [-36, -108, 1.35],
+      [38, -118, 1.55],
+      [-58, -74, 0.95],
+      [56, -72, 1.05],
+    ];
+    for (const [lx, lz, sc] of landmarks) {
+      const pyr = new THREE.Mesh(pyramidGeo, pyramidMat);
+      pyr.position.set(lx, 12 * sc - 7, lz);
+      pyr.rotation.y = Math.PI / 4;
+      pyr.scale.setScalar(sc);
+      scene.add(pyr);
+    }
+
+    // 5. Three Distinct Grounded 3D Temple Obstacle Groups
+    // (A) Chasm Breach
+    const chasmGroup = new THREE.Group();
+    const chasmVoidGeo = new THREE.BoxGeometry(bridgeW - 0.1, 0.14, 3.6);
+    const chasmEdgeGeo = new THREE.BoxGeometry(bridgeW, 0.24, 0.36);
+    const chasmVoidMat = new THREE.MeshBasicMaterial({ color: 0x1e1320 });
+    const chasmGlowMat = new THREE.MeshStandardMaterial({
+      color: 0xf95738,
+      emissive: 0xf95738,
+      emissiveIntensity: 0.85,
+      roughness: 0.25,
+    });
+    geometries.push(chasmVoidGeo, chasmEdgeGeo);
+    materials.push(chasmVoidMat, chasmGlowMat);
+    const chasmVoid = new THREE.Mesh(chasmVoidGeo, chasmVoidMat);
+    chasmVoid.position.y = 0.03;
+    const chasmFront = new THREE.Mesh(chasmEdgeGeo, chasmGlowMat);
+    chasmFront.position.set(0, 0.12, 1.85);
+    const chasmBack = new THREE.Mesh(chasmEdgeGeo, chasmGlowMat);
+    chasmBack.position.set(0, 0.12, -1.85);
+    chasmGroup.add(chasmVoid, chasmFront, chasmBack);
+    scene.add(chasmGroup);
+
+    // (B) Stone Lintel Arch (solid jambs flush on causeway + low overhead beam for SLIDE)
+    const archGroup = new THREE.Group();
+    const jambGeo = new THREE.BoxGeometry(0.95, 3.8, 1.15);
+    const lintelGeo = new THREE.BoxGeometry(bridgeW + 1.1, 1.45, 1.3);
+    const lintelTrimGeo = new THREE.BoxGeometry(bridgeW + 0.9, 0.2, 1.38);
+    const archStoneMat = new THREE.MeshStandardMaterial({
+      color: 0xb89668,
+      roughness: 0.82,
+    });
+    const archTrimMat = new THREE.MeshStandardMaterial({
+      color: 0xf59e0b,
+      emissive: 0xd97706,
+      emissiveIntensity: 0.55,
+      roughness: 0.25,
+    });
+    geometries.push(jambGeo, lintelGeo, lintelTrimGeo);
+    materials.push(archStoneMat, archTrimMat);
+    const aLeft = new THREE.Mesh(jambGeo, archStoneMat);
+    aLeft.position.set(-(bridgeW * 0.5 + 0.15), 1.9, 0);
+    const aRight = new THREE.Mesh(jambGeo, archStoneMat);
+    aRight.position.set(bridgeW * 0.5 + 0.15, 1.9, 0);
+    const aBeam = new THREE.Mesh(lintelGeo, archStoneMat);
+    aBeam.position.set(0, 2.25, 0);
+    aBeam.castShadow = !isSoftwareGl;
+    const aTrim = new THREE.Mesh(lintelTrimGeo, archTrimMat);
+    aTrim.position.set(0, 1.54, 0);
+    archGroup.add(aLeft, aRight, aBeam, aTrim);
+    archGroup.visible = false;
+    scene.add(archGroup);
+
+    // (C) Sealed 3D Rune Energy Gate (solid jambs + translucent cobalt barrier for DASH)
+    const gateGroup = new THREE.Group();
+    const gateWallGeo = new THREE.BoxGeometry(bridgeW - 0.4, 3.3, 0.28);
+    const gateWallMat = new THREE.MeshPhysicalMaterial({
+      color: 0x2563eb,
+      emissive: 0x1d4ed8,
+      emissiveIntensity: 0.55,
+      transparent: true,
+      opacity: 0.52,
+      roughness: 0.12,
+    });
+    const runeCoreGeo = new THREE.OctahedronGeometry(0.68, 0);
+    const runeCoreMat = new THREE.MeshPhysicalMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.85,
+      roughness: 0.12,
+      clearcoat: 1.0,
+    });
+    geometries.push(gateWallGeo, runeCoreGeo);
+    materials.push(gateWallMat, runeCoreMat);
+    const gLeft = new THREE.Mesh(jambGeo, archStoneMat);
+    gLeft.position.set(-(bridgeW * 0.5 + 0.15), 1.9, 0);
+    const gRight = new THREE.Mesh(jambGeo, archStoneMat);
+    gRight.position.set(bridgeW * 0.5 + 0.15, 1.9, 0);
+    const gWall = new THREE.Mesh(gateWallGeo, gateWallMat);
+    gWall.position.set(0, 1.65, 0);
+    const gCore = new THREE.Mesh(runeCoreGeo, runeCoreMat);
+    gCore.position.set(0, 1.85, 0);
+    gateGroup.add(gLeft, gRight, gWall, gCore);
+    gateGroup.visible = false;
+    scene.add(gateGroup);
+
+    // 6. Hero Articulated 3D Temple Explorer + Soft Contact Shadow
+    const runnerRig = buildRunnerCharacterRig(isSoftwareGl);
+    scene.add(runnerRig.root);
+
+    const runnerShadowGeo = new THREE.CircleGeometry(0.75, 24);
+    const runnerShadowMat = new THREE.MeshBasicMaterial({
+      map: shadowTex,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.72,
+    });
+    geometries.push(runnerShadowGeo);
+    materials.push(runnerShadowMat);
+    const runnerShadow = new THREE.Mesh(runnerShadowGeo, runnerShadowMat);
+    runnerShadow.rotation.x = -Math.PI / 2;
+    runnerShadow.position.set(0, 0.03, 0);
+    scene.add(runnerShadow);
+
+    // 7. Pooled Spinning 3D Golden Relics
+    const relicGeo = new THREE.OctahedronGeometry(0.42, 0);
+    const relicShadowGeo = new THREE.CircleGeometry(0.46, 16);
+    geometries.push(relicGeo, relicShadowGeo);
+    const relicEntities: RelicEntity[] = [];
+    for (let i = 0; i < RELIC_POOL_SIZE; i++) {
+      const mesh = new THREE.Mesh(relicGeo, goldMat);
+      mesh.visible = false;
+      mesh.castShadow = !isSoftwareGl;
+      scene.add(mesh);
+
+      const shadow = new THREE.Mesh(relicShadowGeo, runnerShadowMat);
+      shadow.rotation.x = -Math.PI / 2;
+      shadow.position.y = 0.03;
+      shadow.visible = false;
+      scene.add(shadow);
+
+      relicEntities.push({ active: false, lane: i % 3, z: -60, mesh, shadow });
+    }
+
+    // 8. Pooled 3D Burst Particles (InstancedMesh)
+    const partGeo = new THREE.OctahedronGeometry(0.14, 0);
+    const partMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    geometries.push(partGeo);
+    materials.push(partMat);
+    const partInst = new THREE.InstancedMesh(partGeo, partMat, PARTICLE_POOL_SIZE);
+    partInst.frustumCulled = false;
+    scene.add(partInst);
+
+    const particles: BurstParticle3D[] = Array.from({ length: PARTICLE_POOL_SIZE }, () => ({
+      active: false,
+      x: 0,
+      y: -20,
+      z: 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      life: 0,
+      maxLife: 1,
+      scale: 0,
+      colorHex: 0xf59e0b,
+    }));
+
+    const emitParticles = (x: number, y: number, z: number, count: number, colorHex: number) => {
+      let emitted = 0;
+      for (let i = 0; i < particles.length && emitted < count; i++) {
+        const p = particles[i];
+        if (!p.active) {
+          p.active = true;
+          p.x = x + (Math.random() - 0.5) * 0.7;
+          p.y = y + (Math.random() - 0.3) * 0.5;
+          p.z = z + (Math.random() - 0.5) * 0.7;
+          p.vx = (Math.random() - 0.5) * 6.5;
+          p.vy = 2.5 + Math.random() * 5.0;
+          p.vz = (Math.random() - 0.5) * 5.0;
+          p.life = 0.35 + Math.random() * 0.3;
+          p.maxLife = p.life;
+          p.scale = 0.7 + Math.random() * 0.8;
+          p.colorHex = colorHex;
+          emitted++;
+        }
       }
-      const ctx = canvas.getContext('2d');
-      if (!ctx) {
-        rafId = requestAnimationFrame(frame);
-        return;
+    };
+
+    const seedOpeningRelics = () => {
+      for (const r of relicEntities) {
+        r.active = false;
+        r.mesh.visible = false;
+        r.shadow.visible = false;
       }
+      const openers: [number, number][] = [
+        [0, -24],
+        [2, -44],
+      ];
+      openers.forEach(([lane, z], idx) => {
+        const r = relicEntities[idx];
+        r.active = true;
+        r.lane = lane;
+        r.z = z;
+        r.mesh.visible = true;
+        r.shadow.visible = true;
+        r.mesh.position.set(laneToWorldX(lane, RUNNER_LANE_WIDTH), 1.05, z);
+        r.shadow.position.set(laneToWorldX(lane, RUNNER_LANE_WIDTH), 0.03, z);
+      });
+    };
+    seedOpeningRelics();
+
+    if (!isSoftwareGl) {
+      renderer.compile(scene, camera);
+    }
+
+    const resizeObserver = new ResizeObserver(() => {
+      if (!container) return;
+      const w = Math.max(container.clientWidth, 240);
+      const h = Math.max(container.clientHeight, 260);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    });
+    resizeObserver.observe(container);
+
+    const scheduler = createFrameScheduler(renderer, isSoftwareGl);
+    const startMs = performance.now();
+    let lastMs = startMs;
+
+    const tick = () => {
+      if (scheduler.isDisposed()) return;
+
+      const nowMs = performance.now();
+      const rawDt = Math.min(0.05, Math.max(0.001, (nowMs - lastMs) / 1000));
+      lastMs = nowMs;
+      const elapsed = (nowMs - startMs) / 1000;
 
       const sim = simRef.current;
+      const state = gameStateRef.current;
 
-      if (gameState === 'playing') {
-        sim.runPhase += dt * 11;
-        sim.bridgeOffset = (sim.bridgeOffset + dt * sim.speed * 4.5) % 1;
-        sim.visualLane += (sim.lane - sim.visualLane) * Math.min(1, dt * 14);
-        sim.distance += dt * (sim.speed * 130);
-        sim.score += dt * 14;
-        if (sim.shakeTimer > 0) sim.shakeTimer = Math.max(0, sim.shakeTimer - dt);
+      if (sim.resetRequested) {
+        sim.resetRequested = false;
+        seedOpeningRelics();
+        for (const p of particles) p.active = false;
+      }
+
+      while (sim.pendingBursts.length > 0) {
+        const b = sim.pendingBursts.shift()!;
+        emitParticles(b.x, b.y, b.z, b.count, b.color);
+      }
+
+      if (sim.trauma > 0) sim.trauma = Math.max(0, sim.trauma - rawDt * 1.7);
+      const isFrozen = sim.hitstopTimer > 0;
+      if (sim.hitstopTimer > 0) sim.hitstopTimer = Math.max(0, sim.hitstopTimer - rawDt);
+      const dt = isFrozen ? 0 : rawDt;
+
+      let advanceM = 0;
+
+      if (state === 'playing') {
+        advanceM = sim.speedMps * dt;
+        sim.distance += advanceM;
+        sim.score += dt * 16;
+        sim.runDistancePhase += advanceM * 0.78;
+        if (sim.invulnTimer > 0) sim.invulnTimer = Math.max(0, sim.invulnTimer - dt);
+
         if (sim.actionTimer > 0) {
           sim.actionTimer = Math.max(0, sim.actionTimer - dt);
           if (sim.actionTimer === 0) sim.actionAnim = 'run';
         }
 
-        // Advance active temple hazard
-        const hz = sim.hazard;
-        hz.z += sim.speed * dt;
-        if (hz.z >= 0.8 && !hz.cleared && !hz.hit) {
-          hz.hit = true;
+        const targetX = laneToWorldX(sim.lane, RUNNER_LANE_WIDTH);
+        sim.visualX = THREE.MathUtils.damp(sim.visualX, targetX, 12.5, dt);
+
+        // Explorer Articulated Stunt Kinematics
+        let jumpY = 0;
+        let tiltX = 0.08;
+        let scaleY = 1;
+        let scaleX = 1;
+
+        if (sim.actionAnim === 'jump') {
+          const progress = 1 - sim.actionTimer / sim.actionDuration;
+          jumpY = computeJumpArcY(progress, 2.55);
+          // Subtle squash-and-stretch on takeoff & landing
+          if (progress < 0.16) {
+            scaleX = 0.88;
+            scaleY = 1.15;
+          } else if (progress > 0.86) {
+            scaleX = 1.16;
+            scaleY = 0.84;
+          }
+          tiltX = 0.2;
+        } else if (sim.actionAnim === 'slide') {
+          jumpY = -0.35;
+          tiltX = -1.02;
+          scaleY = 0.65;
+        } else if (sim.actionAnim === 'dash') {
+          tiltX = 0.34;
+        }
+
+        runnerRig.root.position.set(sim.visualX, Math.max(0, jumpY), 0);
+        runnerRig.bodyGroup.rotation.x = THREE.MathUtils.damp(
+          runnerRig.bodyGroup.rotation.x,
+          tiltX,
+          12,
+          rawDt
+        );
+        runnerRig.bodyGroup.position.y =
+          sim.actionAnim === 'slide' ? -0.45 : Math.abs(Math.sin(sim.runDistancePhase)) * 0.12;
+        runnerRig.bodyGroup.scale.x = THREE.MathUtils.damp(runnerRig.bodyGroup.scale.x, scaleX, 14, rawDt);
+        runnerRig.bodyGroup.scale.y = THREE.MathUtils.damp(runnerRig.bodyGroup.scale.y, scaleY, 14, rawDt);
+        runnerRig.dashRing.visible = sim.actionAnim === 'dash';
+        if (runnerRig.dashRing.visible) {
+          runnerRig.dashRing.rotation.z = elapsed * 10;
+        }
+        runnerRig.root.visible =
+          sim.invulnTimer <= 0 || Math.floor(sim.invulnTimer * 16) % 2 === 0;
+
+        // Gait swing synced to distance traveled
+        const swing = sim.actionAnim === 'run' || sim.actionAnim === 'dash' ? Math.sin(sim.runDistancePhase) * 0.85 : 0.25;
+        runnerRig.leftLeg.rotation.x = swing;
+        runnerRig.rightLeg.rotation.x = -swing;
+        runnerRig.leftArm.rotation.x = -swing * 0.8;
+        runnerRig.rightArm.rotation.x = swing * 0.8;
+
+        // Contact shadow shrinks as runner jumps higher
+        const shadowScale = Math.max(0.4, 1 - jumpY * 0.22);
+        runnerShadow.position.set(sim.visualX, 0.03, 0);
+        runnerShadow.scale.setScalar(shadowScale);
+
+        // Advance active 3D Temple Hazard
+        sim.hazardZ += advanceM * 0.72;
+        const resolution = resolveTempleHazard(sim.hazardZ, sim.hazardCleared, sim.hazardHit);
+        if (resolution === 'hit') {
+          sim.hazardHit = true;
           sim.lives -= 1;
           sim.streak = 0;
-          sim.shakeTimer = 0.4;
+          sim.invulnTimer = 1.25;
+          sim.hitstopTimer = 0.05;
+          sim.trauma = 0.78;
           setLives(sim.lives);
           setStreak(0);
           playCrash();
-          spawnBurst(canvas.width * 0.5, canvas.height * 0.78, 16, '#F43F5E');
+          emitParticles(sim.visualX, 1.1, 0, 22, 0xf95738);
 
           if (sim.lives <= 0) {
             const finalScore = Math.round(sim.score);
             setScore(finalScore);
-            onScoreUpdate(finalScore);
+            onScoreUpdateRef.current(finalScore);
+            gameStateRef.current = 'gameover';
+            document.body.dataset.state = 'gameover';
             setGameState('gameover');
           }
         }
-        if (hz.z >= 1.08) {
-          const nextKind = pickNextHazardKind(sim.nextId);
-          sim.hazard = {
-            id: sim.nextId++,
-            kind: nextKind,
-            z: 0.04,
-            cleared: false,
-            hit: false,
-          };
+
+        if (sim.hazardZ > 11) {
+          sim.hazardSeq += 1;
+          const nextKind = pickNextHazardKind(sim.hazardSeq);
+          const wasHit = sim.hazardHit;
+          sim.hazardKind = nextKind;
+          sim.hazardZ = HAZARD_SPAWN_Z;
+          sim.hazardCleared = false;
+          sim.hazardHit = false;
           setActiveHazardKind(nextKind);
-          if (hz.hit) {
+          setHazardClearedUi(false);
+          if (wasHit) {
             setChallengeIdx((i) => i + 1);
             setCodeInput('');
           }
         }
 
-        // Spawn & collect golden temple relics
-        sim.coinCooldown -= dt;
-        if (sim.coinCooldown <= 0) {
-          sim.coins.push({
-            id: sim.nextId++,
-            lane: Math.floor(Math.random() * 3),
-            z: 0.05,
-            collected: false,
-          });
-          sim.coinCooldown = 1.15;
+        // Spawn & collect 3D Golden Relics
+        sim.relicCooldown -= dt;
+        if (sim.relicCooldown <= 0) {
+          const freeRelic = relicEntities.find((r) => !r.active);
+          if (freeRelic) {
+            freeRelic.active = true;
+            freeRelic.lane = Math.floor(Math.random() * 3);
+            freeRelic.z = -78;
+            freeRelic.mesh.visible = true;
+            freeRelic.shadow.visible = true;
+          }
+          sim.relicCooldown = 1.1;
         }
-        for (const c of sim.coins) {
-          c.z += sim.speed * 1.45 * dt;
-          if (!c.collected && c.z >= 0.76 && c.z <= 0.88 && Math.abs(c.lane - sim.visualLane) < 0.48) {
-            c.collected = true;
+
+        for (const r of relicEntities) {
+          if (!r.active) continue;
+          r.z += advanceM * 0.92;
+          const rx = laneToWorldX(r.lane, RUNNER_LANE_WIDTH);
+          r.mesh.position.set(rx, 1.05 + Math.sin(elapsed * 4.5 + r.lane) * 0.16, r.z);
+          r.mesh.rotation.y = elapsed * 2.8;
+          r.shadow.position.set(rx, 0.03, r.z);
+
+          if (checkRelicPickup(sim.visualX, rx, r.z)) {
+            r.active = false;
+            r.mesh.visible = false;
+            r.shadow.visible = false;
             sim.relics += 1;
             sim.score += 50;
             playTick();
-            spawnBurst(canvas.width * 0.5, canvas.height * 0.78, 8, '#FBBF24');
+            emitParticles(rx, 1.1, r.z, 12, 0xf59e0b);
+          } else if (r.z > 9) {
+            r.active = false;
+            r.mesh.visible = false;
+            r.shadow.visible = false;
           }
         }
-        sim.coins = sim.coins.filter((c) => !c.collected && c.z < 1.1);
 
-        sim.hudAccum += dt;
+        // Smooth Chase Camera with trauma shake
+        const shakeAmt = sim.trauma * sim.trauma * 0.36;
+        camera.position.x =
+          THREE.MathUtils.damp(camera.position.x, sim.visualX * 0.52, 6.5, rawDt) +
+          (Math.random() - 0.5) * shakeAmt;
+        camera.position.y =
+          THREE.MathUtils.damp(camera.position.y, 4.1 + jumpY * 0.25, 5.5, rawDt) +
+          (Math.random() - 0.5) * shakeAmt;
+        camera.position.z = THREE.MathUtils.damp(camera.position.z, 7.35, 5.5, rawDt);
+        camera.lookAt(sim.visualX * 0.3, 1.45, -14);
+
+        sim.hudAccum += rawDt;
         if (sim.hudAccum >= 0.1) {
           sim.hudAccum = 0;
           setScore(Math.round(sim.score));
@@ -404,292 +903,141 @@ export const CipherRunnerGame: React.FC<CipherRunnerGameProps> = ({
           setRelics(sim.relics);
           setStreak(sim.streak);
         }
-      } else if (gameState === 'title') {
-        sim.runPhase += dt * 7;
-        sim.bridgeOffset = (sim.bridgeOffset + dt * 0.65) % 1;
+      } else if (state === 'title') {
+        // Diegetic In-World Awakening — Explorer jogging smoothly on sunlit causeway
+        advanceM = 8.5 * rawDt;
+        sim.runDistancePhase += advanceM * 0.82;
+        runnerRig.root.visible = true;
+        runnerRig.root.position.set(0, 0, 0);
+        runnerRig.bodyGroup.rotation.x = 0.08;
+        runnerRig.bodyGroup.scale.set(1, 1, 1);
+        runnerRig.dashRing.visible = false;
+        const swing = Math.sin(sim.runDistancePhase) * 0.72;
+        runnerRig.leftLeg.rotation.x = swing;
+        runnerRig.rightLeg.rotation.x = -swing;
+        runnerRig.leftArm.rotation.x = -swing * 0.75;
+        runnerRig.rightArm.rotation.x = swing * 0.75;
+
+        camera.position.set(Math.sin(elapsed * 0.35) * 1.1 + 2.4, 2.9, 6.2);
+        camera.lookAt(-1.2, 1.2, -3.5);
       }
 
-      // Update pooled particles
-      for (const p of sim.particles) {
-        if (!p.active) continue;
-        p.life -= dt;
-        if (p.life <= 0) {
-          p.active = false;
+      // Position active 3D Temple Obstacle Mesh & tint green once cleared
+      chasmGroup.visible = state === 'playing' && sim.hazardKind === 'chasm';
+      archGroup.visible = state === 'playing' && sim.hazardKind === 'arch';
+      gateGroup.visible = state === 'playing' && sim.hazardKind === 'gate';
+
+      chasmGroup.position.z = sim.hazardZ;
+      archGroup.position.z = sim.hazardZ;
+      gateGroup.position.z = sim.hazardZ;
+
+      chasmGlowMat.color.setHex(sim.hazardCleared ? 0x10b981 : 0xf95738);
+      chasmGlowMat.emissive.setHex(sim.hazardCleared ? 0x059669 : 0xf95738);
+      archTrimMat.color.setHex(sim.hazardCleared ? 0x10b981 : 0xf59e0b);
+      gateWallMat.color.setHex(sim.hazardCleared ? 0x10b981 : 0x2563eb);
+      gateWallMat.opacity = sim.hazardCleared ? 0.16 : 0.54;
+      gCore.rotation.y = elapsed * 2.6;
+      gCore.rotation.x = elapsed * 1.4;
+
+      // Scroll sandstone bridge texture & temple pillars
+      if (advanceM > 0) {
+        stoneTex.offset.y += advanceM * 0.075;
+        for (let i = 0; i < pillarCount; i++) {
+          pillarData[i].z += advanceM;
+          if (pillarData[i].z > 12) {
+            pillarData[i].z -= (pillarCount / 2) * pillarSpacing;
+          }
+        }
+      }
+
+      for (let i = 0; i < pillarCount; i++) {
+        const pd = pillarData[i];
+        _dummy.position.set(pd.x, 0, pd.z);
+        _dummy.rotation.set(0, 0, 0);
+        _dummy.scale.setScalar(1);
+        _dummy.updateMatrix();
+        obeliskInst.setMatrixAt(i, _dummy.matrix);
+
+        _dummy.rotation.set(0, elapsed * 1.8 + i, 0);
+        _dummy.updateMatrix();
+        brazierInst.setMatrixAt(i, _dummy.matrix);
+      }
+      obeliskInst.instanceMatrix.needsUpdate = true;
+      brazierInst.instanceMatrix.needsUpdate = true;
+
+      // Update 3D Particle Pool
+      for (let i = 0; i < PARTICLE_POOL_SIZE; i++) {
+        const p = particles[i];
+        if (!p.active) {
+          _dummy.position.set(0, -50, 0);
+          _dummy.scale.setScalar(0);
+          _dummy.updateMatrix();
+          partInst.setMatrixAt(i, _dummy.matrix);
           continue;
         }
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
-        p.vy += 320 * dt;
-      }
-
-      // ===== DRAW TEMPLE RUN SCENE =====
-      const W = canvas.width;
-      const H = canvas.height;
-      const horizonY = H * 0.36;
-      const cx = W * 0.5;
-      const topHalfW = W * 0.095;
-      const botHalfW = W * 0.42;
-
-      ctx.save();
-      if (sim.shakeTimer > 0) {
-        const mag = sim.shakeTimer * 18;
-        ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
-      }
-
-      // Ancient Twilight Sky (Deep Indigo -> Golden Amber Horizon)
-      const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
-      sky.addColorStop(0, '#070B1E');
-      sky.addColorStop(0.55, '#191339');
-      sky.addColorStop(1, '#582C2E');
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, W, horizonY + 4);
-
-      // Golden Temple Sun
-      const sun = ctx.createRadialGradient(cx, horizonY, 6, cx, horizonY, W * 0.25);
-      sun.addColorStop(0, 'rgba(251, 191, 36, 0.72)');
-      sun.addColorStop(0.42, 'rgba(245, 158, 11, 0.25)');
-      sun.addColorStop(1, 'rgba(7, 11, 30, 0)');
-      ctx.fillStyle = sun;
-      ctx.fillRect(0, 0, W, horizonY + 40);
-
-      // Distant Pyramid & Temple Ruin Silhouettes
-      ctx.fillStyle = '#0F1329';
-      ctx.beginPath();
-      ctx.moveTo(W * 0.12, horizonY);
-      ctx.lineTo(W * 0.24, horizonY - 68);
-      ctx.lineTo(W * 0.36, horizonY);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(W * 0.65, horizonY);
-      ctx.lineTo(W * 0.79, horizonY - 82);
-      ctx.lineTo(W * 0.92, horizonY);
-      ctx.fill();
-
-      // Canyon Abyss Below Bridge
-      const abyss = ctx.createLinearGradient(0, horizonY, 0, H);
-      abyss.addColorStop(0, '#120F26');
-      abyss.addColorStop(1, '#050712');
-      ctx.fillStyle = abyss;
-      ctx.fillRect(0, horizonY, W, H - horizonY);
-
-      // Stone Temple Causeway
-      ctx.beginPath();
-      ctx.moveTo(cx - topHalfW, horizonY);
-      ctx.lineTo(cx + topHalfW, horizonY);
-      ctx.lineTo(cx + botHalfW, H);
-      ctx.lineTo(cx - botHalfW, H);
-      ctx.closePath();
-      const stoneGrad = ctx.createLinearGradient(0, horizonY, 0, H);
-      stoneGrad.addColorStop(0, '#27293D');
-      stoneGrad.addColorStop(1, '#15192B');
-      ctx.fillStyle = stoneGrad;
-      ctx.fill();
-
-      // Golden edge rails
-      ctx.strokeStyle = '#F59E0B';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(cx - topHalfW, horizonY);
-      ctx.lineTo(cx - botHalfW, H);
-      ctx.moveTo(cx + topHalfW, horizonY);
-      ctx.lineTo(cx + botHalfW, H);
-      ctx.stroke();
-
-      // Flagstone horizontal seams & glowing torch pillars
-      const rows = 12;
-      for (let i = 0; i < rows; i++) {
-        const t = ((i / rows) + sim.bridgeOffset) % 1;
-        const p = t * t;
-        const y = horizonY + p * (H - horizonY);
-        const half = topHalfW + p * (botHalfW - topHalfW);
-
-        ctx.strokeStyle = `rgba(251, 191, 36, ${0.12 + p * 0.25})`;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        ctx.moveTo(cx - half, y);
-        ctx.lineTo(cx + half, y);
-        ctx.stroke();
-
-        // Stone pillars flanking bridge with turquoise flame brazier
-        if (i % 2 === 0) {
-          const pw = 5 + p * 16;
-          const ph = 18 + p * 92;
-          ctx.fillStyle = '#1E243B';
-          ctx.fillRect(cx - half - pw * 1.4, y - ph, pw, ph);
-          ctx.fillRect(cx + half + pw * 0.4, y - ph, pw, ph);
-          ctx.fillStyle = '#22D3EE';
-          ctx.beginPath();
-          ctx.arc(cx - half - pw * 0.9, y - ph - 3, 2 + p * 5, 0, Math.PI * 2);
-          ctx.arc(cx + half + pw * 0.9, y - ph - 3, 2 + p * 5, 0, Math.PI * 2);
-          ctx.fill();
+        p.life -= rawDt;
+        if (p.life <= 0) {
+          p.active = false;
+          _dummy.position.set(0, -50, 0);
+          _dummy.scale.setScalar(0);
+          _dummy.updateMatrix();
+          partInst.setMatrixAt(i, _dummy.matrix);
+          continue;
         }
+        p.x += p.vx * rawDt;
+        p.y += p.vy * rawDt;
+        p.z += p.vz * rawDt;
+        p.vy -= 13 * rawDt;
+        const frac = Math.max(0, p.life / p.maxLife);
+        _dummy.position.set(p.x, p.y, p.z);
+        _dummy.rotation.set(elapsed * 5 + i, elapsed * 4, 0);
+        _dummy.scale.setScalar(p.scale * frac);
+        _dummy.updateMatrix();
+        partInst.setMatrixAt(i, _dummy.matrix);
+        _color.setHex(p.colorHex);
+        partInst.setColorAt(i, _color);
       }
+      partInst.instanceMatrix.needsUpdate = true;
+      if (partInst.instanceColor) partInst.instanceColor.needsUpdate = true;
 
-      // Draw Golden Relic Coins
-      for (const c of sim.coins) {
-        const p = c.z * c.z;
-        const y = horizonY + p * (H - horizonY);
-        const half = topHalfW + p * (botHalfW - topHalfW);
-        const rx = cx + (c.lane - 1) * (half * 0.6);
-        const r = 4 + p * 13;
-        ctx.fillStyle = '#FBBF24';
-        ctx.beginPath();
-        ctx.arc(rx, y - r * 1.6, r, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#FEF3C7';
-        ctx.beginPath();
-        ctx.arc(rx - r * 0.25, y - r * 1.85, r * 0.35, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Draw Approaching Temple Hazard across the bridge
-      const hz = sim.hazard;
-      if (hz.z > 0.03 && hz.z < 1.05) {
-        const p = hz.z * hz.z;
-        const y = horizonY + p * (H - horizonY);
-        const half = topHalfW + p * (botHalfW - topHalfW);
-        const alpha = hz.cleared ? 0.28 : 0.95;
-
-        ctx.save();
-        ctx.globalAlpha = alpha;
-        if (hz.kind === 'chasm') {
-          // Glowing magma/abyss chasm across bridge
-          const gapH = 8 + p * 36;
-          ctx.fillStyle = '#090714';
-          ctx.fillRect(cx - half, y - gapH * 0.5, half * 2, gapH);
-          ctx.strokeStyle = hz.cleared ? '#10B981' : '#FB923C';
-          ctx.lineWidth = 3;
-          ctx.strokeRect(cx - half, y - gapH * 0.5, half * 2, gapH);
-        } else if (hz.kind === 'arch') {
-          // Low stone lintel requiring SLIDE
-          const beamH = 12 + p * 34;
-          const clearance = 10 + p * 26;
-          ctx.fillStyle = '#334155';
-          ctx.fillRect(cx - half * 1.05, y - clearance - beamH, half * 2.1, beamH);
-          ctx.fillStyle = hz.cleared ? '#10B981' : '#F59E0B';
-          ctx.fillRect(cx - half * 1.05, y - clearance - 4, half * 2.1, 4);
-        } else {
-          // Sealed cyan-violet energy rune gate requiring DASH
-          const gateH = 24 + p * 86;
-          ctx.fillStyle = hz.cleared ? 'rgba(16,185,129,0.22)' : 'rgba(168,85,247,0.45)';
-          ctx.fillRect(cx - half, y - gateH, half * 2, gateH);
-          ctx.strokeStyle = hz.cleared ? '#10B981' : '#22D3EE';
-          ctx.lineWidth = 3;
-          ctx.strokeRect(cx - half, y - gateH, half * 2, gateH);
-        }
-
-        // Crisp action callout label above obstacle
-        if (!hz.cleared && hz.z > 0.12) {
-          const label = hazardActionLabel(hz.kind);
-          ctx.font = `700 ${Math.round(11 + p * 5)}px ui-monospace, SFMono-Regular, monospace`;
-          ctx.textAlign = 'center';
-          ctx.fillStyle = '#FFFFFF';
-          ctx.fillText(label, cx, y - (24 + p * 74));
-        }
-        ctx.restore();
-      }
-
-      // Draw Runner Explorer Character
-      const runnerBaseY = H * 0.85;
-      const runnerRoadHalf = topHalfW + 0.85 * (botHalfW - topHalfW);
-      const rx = cx + (sim.visualLane - 1) * (runnerRoadHalf * 0.58);
-      const jumpLift =
-        sim.actionAnim === 'jump'
-          ? Math.sin((sim.actionTimer / 0.85) * Math.PI) * 76
-          : 0;
-      const isSlide = sim.actionAnim === 'slide';
-      const isDash = sim.actionAnim === 'dash';
-      const ry = runnerBaseY - jumpLift;
-      const bob = Math.sin(sim.runPhase) * 3.5;
-
-      // Ground shadow
-      ctx.fillStyle = 'rgba(0,0,0,0.45)';
-      ctx.beginPath();
-      ctx.ellipse(rx, runnerBaseY + 6, 22 - jumpLift * 0.1, 7, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Dash aura
-      if (isDash) {
-        const aura = ctx.createRadialGradient(rx, ry - 26, 6, rx, ry - 26, 56);
-        aura.addColorStop(0, 'rgba(34, 211, 238, 0.72)');
-        aura.addColorStop(1, 'rgba(34, 211, 238, 0)');
-        ctx.fillStyle = aura;
-        ctx.beginPath();
-        ctx.arc(rx, ry - 26, 56, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // Torso & Cloak
-      const torsoH = isSlide ? 18 : 34;
-      const torsoY = ry - (isSlide ? 16 : 38) + bob;
-      ctx.fillStyle = '#0EA5E9';
-      ctx.beginPath();
-      ctx.roundRect(rx - 13, torsoY, 26, torsoH, 7);
-      ctx.fill();
-
-      // Golden scarf/trim
-      ctx.fillStyle = '#F59E0B';
-      ctx.fillRect(rx - 11, torsoY + 4, 22, 5);
-
-      // Head / Visor Helmet
-      ctx.fillStyle = '#F8FAFC';
-      ctx.beginPath();
-      ctx.arc(rx, torsoY - 10, 10, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#22D3EE';
-      ctx.fillRect(rx - 7, torsoY - 12, 14, 4);
-
-      // Animated Legs
-      if (!isSlide) {
-        const legSwing = Math.sin(sim.runPhase) * 7;
-        ctx.strokeStyle = '#E2E8F0';
-        ctx.lineWidth = 5;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(rx - 5, torsoY + torsoH);
-        ctx.lineTo(rx - 7, ry + legSwing);
-        ctx.moveTo(rx + 5, torsoY + torsoH);
-        ctx.lineTo(rx + 7, ry - legSwing);
-        ctx.stroke();
-      }
-
-      // Pooled dust / golden spark particles
-      for (const p of sim.particles) {
-        if (!p.active) continue;
-        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
-        ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-      ctx.restore();
-
-      rafId = requestAnimationFrame(frame);
+      renderer.render(scene, camera);
+      scheduler.scheduleNext(tick);
     };
 
-    rafId = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(rafId);
-  }, [gameState, onScoreUpdate, spawnBurst]);
+    tick();
+
+    return () => {
+      scheduler.stop();
+      resizeObserver.disconnect();
+      runnerRig.dispose();
+      envTarget.dispose();
+      geometries.forEach((g) => g.dispose());
+      materials.forEach((m) => m.dispose());
+      textures.forEach((t) => t.dispose());
+      renderer.dispose();
+    };
+  }, []);
 
   return (
     <div className="space-y-4">
-      {/* Header strip */}
+      {/* Compact Game Utility Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={onExit}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-[#0E152B] px-3 py-1.5 text-sm font-medium text-slate-200 hover:border-amber-400/50 hover:text-white transition"
+            className="btn-3d-obsidian inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-3.5 w-3.5" />
             All Games
           </button>
           <div>
-            <h1 className="text-lg font-bold tracking-tight text-white">Cipher Runner</h1>
-            <p className="text-xs text-slate-400">
-              Temple Run coding adventure · Write 1 line of{' '}
-              {language === 'cpp' ? 'C++' : 'JavaScript'} ({tier}) to survive obstacles
+            <h1 className="font-display text-xl font-semibold tracking-tight text-[#F3F2EC]">
+              Cipher Runner 3D
+            </h1>
+            <p className="text-xs text-[#8D96A3]">
+              Temple Run 3D coding adventure · Write 1 line of{' '}
+              {language === 'cpp' ? 'C++' : 'JavaScript'} ({tier === 'oop' ? 'OOP' : tier}) to clear obstacles
             </p>
           </div>
         </div>
@@ -697,21 +1045,27 @@ export const CipherRunnerGame: React.FC<CipherRunnerGameProps> = ({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={() => {
+            tabIndex={-1}
+            onClick={(e) => {
+              e.currentTarget.blur();
               const next = !muted;
               setMuted(next);
               setSoundMuted(next);
             }}
             aria-label={muted ? 'Unmute game sound' : 'Mute game sound'}
-            className="rounded-lg border border-slate-700/80 bg-[#0E152B] p-2 text-slate-300 hover:text-white transition"
+            className="btn-3d-obsidian inline-flex h-9 w-9 items-center justify-center rounded-lg"
           >
             {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
           </button>
           {gameState === 'playing' && (
             <button
               type="button"
-              onClick={() => setGameState('paused')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-[#0E152B] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:text-white transition"
+              tabIndex={-1}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                setGameState('paused');
+              }}
+              className="btn-3d-obsidian inline-flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-xs"
             >
               <Pause className="h-3.5 w-3.5" />
               Pause
@@ -720,187 +1074,278 @@ export const CipherRunnerGame: React.FC<CipherRunnerGameProps> = ({
         </div>
       </div>
 
-      {/* Temple Runner Canvas Viewport */}
-      <div className="relative overflow-hidden rounded-2xl border border-amber-500/25 bg-[#070B1E] shadow-2xl">
-        <canvas
-          ref={canvasRef}
-          className="block h-[420px] w-full sm:h-[460px]"
-          aria-label="Cipher Runner temple run canvas"
+      {/* Main 3D WebGL Temple Viewport */}
+      <div className="card-3d relative overflow-hidden rounded-2xl bg-[#F5C88C]">
+        <div
+          ref={mountRef}
+          data-testid="cipher-runner-3d-canvas"
+          className="block h-[420px] w-full sm:h-[470px]"
         />
 
-        {/* Minimal Floating HUD (no backdrop-blur over live canvas) */}
+        {/* Solid Opaque Machined Corner HUD (zero backdrop-blur over WebGL) */}
         {gameState === 'playing' && (
-          <div className="pointer-events-none absolute inset-x-4 top-4 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-3.5 rounded-xl border border-amber-500/30 bg-[#070B1E]/90 px-4 py-2 text-xs tabular-nums">
-              <div className="flex items-center gap-1" aria-label={`Lives remaining: ${lives}`}>
-                {[0, 1, 2].map((idx) => (
-                  <Heart
-                    key={idx}
-                    className={`h-4 w-4 ${
-                      idx < lives ? 'fill-rose-500 text-rose-500' : 'text-slate-700'
-                    }`}
-                  />
-                ))}
+          <div className="pointer-events-none absolute inset-x-4 top-4 flex flex-wrap items-start justify-between gap-2">
+            <div className="flex items-center gap-4 rounded-xl border border-[#2C333F] border-b-[3px] border-b-[#0A0C0F] bg-[#14171CEB] px-4 py-2 shadow-lg tabular-nums">
+              <div aria-label={`Lives remaining: ${lives}`}>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#8D96A3]">
+                  Vitality
+                </p>
+                <div className="mt-0.5 flex items-center gap-1.5">
+                  {[0, 1, 2].map((idx) => (
+                    <svg
+                      key={idx}
+                      viewBox="0 0 24 24"
+                      className="h-5 w-5"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M12 21s-7-4.5-9.2-8.4C1.2 9.6 2.8 5.8 6.4 5.2c2-.3 3.9.7 5.6 2.5 1.7-1.8 3.6-2.8 5.6-2.5 3.6.6 5.2 4.4 3.6 7.4C19 16.5 12 21 12 21z"
+                        fill={idx < lives ? '#FF542E' : '#262C36'}
+                        stroke={idx < lives ? '#9E240A' : '#495261'}
+                        strokeWidth="1.6"
+                      />
+                    </svg>
+                  ))}
+                </div>
               </div>
-              <div className="h-3.5 w-px bg-slate-700" />
+              <div className="h-7 w-px bg-[#262C36]" />
               <div>
-                <span className="text-slate-400">DIST </span>
-                <span className="font-mono text-sm font-bold text-white">{distanceM}m</span>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#8D96A3]">
+                  Distance
+                </p>
+                <p className="font-mono text-lg font-semibold leading-tight text-[#F3F2EC]">
+                  {distanceM}m
+                </p>
               </div>
-              <div className="h-3.5 w-px bg-slate-700" />
-              <div className="flex items-center gap-1 text-amber-300 font-bold">
-                <Sparkles className="h-3.5 w-3.5" />
-                {relics}
+              <div className="h-7 w-px bg-[#262C36]" />
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#8D96A3]">
+                  Relics
+                </p>
+                <p className="flex items-center gap-1 font-mono text-lg font-semibold leading-tight text-[#E5B454]">
+                  <Sparkles className="h-4 w-4" />
+                  {relics}
+                </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-3.5 rounded-xl border border-cyan-500/30 bg-[#070B1E]/90 px-4 py-2 text-xs tabular-nums">
-              <div className="flex items-center gap-1 text-orange-400 font-bold">
-                <Flame className="h-3.5 w-3.5" />
-                {streak}x
-              </div>
-              <div className="h-3.5 w-px bg-slate-700" />
+            <div className="flex items-center gap-4 rounded-xl border border-[#2C333F] border-b-[3px] border-b-[#0A0C0F] bg-[#14171CEB] px-4 py-2 shadow-lg tabular-nums">
               <div>
-                <span className="text-slate-400">SCORE </span>
-                <span className="font-mono text-sm font-bold text-emerald-300">{score}</span>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#8D96A3]">
+                  Streak
+                </p>
+                <p className="flex items-center gap-1 font-mono text-lg font-semibold leading-tight text-[#FF542E]">
+                  <Flame className="h-4 w-4 fill-current" />
+                  {streak}x
+                </p>
+              </div>
+              <div className="h-7 w-px bg-[#262C36]" />
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-[#8D96A3]">
+                  Score
+                </p>
+                <p className="font-mono text-lg font-semibold leading-tight text-[#22C58B]">
+                  {score}
+                </p>
               </div>
             </div>
           </div>
         )}
 
-        {/* TITLE OVERLAY */}
-        {gameState === 'title' && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#070B1E]/84 p-6 text-center">
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-amber-400">
-              Temple Run · Beginner · Fundamentals · OOP
-            </p>
-            <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-              Cipher Runner
-            </h2>
-            <p className="mt-2 max-w-md text-sm text-slate-300">
-              Sprint across the illuminated temple bridge. Write 1 line of code to Jump chasms,
-              Slide under stone arches, and Dash through rune gates while collecting relics.
-            </p>
-
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
-              <div className="inline-flex rounded-xl border border-slate-700/80 bg-[#0E152B] p-1 text-xs font-semibold">
-                {(['cpp', 'javascript'] as Language[]).map((lang) => (
-                  <button
-                    key={lang}
-                    type="button"
-                    onClick={() => setLanguage(lang)}
-                    className={`rounded-lg px-3.5 py-1.5 transition ${
-                      language === lang
-                        ? 'bg-amber-400 text-slate-950'
-                        : 'text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    {lang === 'cpp' ? 'C++' : 'JavaScript'}
-                  </button>
-                ))}
-              </div>
-
-              <div className="inline-flex rounded-xl border border-slate-700/80 bg-[#0E152B] p-1 text-xs font-semibold">
-                {(['beginner', 'fundamentals', 'oop'] as GameTier[]).map((t) => (
-                  <button
-                    key={t}
-                    type="button"
-                    onClick={() => setTier(t)}
-                    className={`rounded-lg px-3 py-1.5 capitalize transition ${
-                      tier === t
-                        ? 'bg-cyan-400 text-slate-950'
-                        : 'text-slate-300 hover:text-white'
-                    }`}
-                  >
-                    {t === 'oop' ? 'OOP' : t}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <button
-              type="button"
-              data-start="true"
-              onClick={startRun}
-              className="mt-6 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-7 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-amber-500/25 hover:brightness-110 transition"
+        {/* Approaching Obstacle Status Strip */}
+        {gameState === 'playing' && (
+          <div className="pointer-events-none absolute inset-x-4 bottom-4 flex justify-center">
+            <div
+              className={`rounded-lg border px-4 py-1.5 font-mono text-xs font-semibold uppercase tracking-wider shadow-lg ${
+                hazardClearedUi
+                  ? 'border-[#22C58B]/50 bg-[#10261E] text-[#5EEAD4]'
+                  : 'border-[#E5B454]/50 bg-[#14171CEB] text-[#E5B454]'
+              }`}
             >
-              <Play className="h-4 w-4 fill-current" />
-              Start Temple Run
-            </button>
-
-            <p className="mt-4 text-xs text-slate-400">
-              Best Score: <span className="font-mono font-semibold text-white">{bestScore}</span> ·
-              Left/Right to grab relics · 1-line code clears every obstacle
-            </p>
-          </div>
-        )}
-
-        {/* PAUSED OVERLAY */}
-        {gameState === 'paused' && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#070B1E]/88 p-6 text-center">
-            <h2 className="text-2xl font-bold text-white">Run Paused</h2>
-            <div className="mt-5 flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setGameState('playing')}
-                className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-5 py-2.5 text-sm font-bold text-slate-950 hover:bg-amber-300 transition"
-              >
-                <Play className="h-4 w-4 fill-current" />
-                Resume
-              </button>
-              <button
-                type="button"
-                onClick={startRun}
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-[#0E152B] px-5 py-2.5 text-sm font-semibold text-slate-200 hover:text-white transition"
-              >
-                <RotateCcw className="h-4 w-4" />
-                Restart
-              </button>
+              {hazardClearedUi
+                ? `${hazardActionLabel(activeHazardKind)} · CLEARED`
+                : `UPCOMING: ${hazardActionLabel(activeHazardKind)}`}
             </div>
           </div>
         )}
 
-        {/* GAME OVER OVERLAY */}
+        {/* TITLE OVERLAY (Asymmetric Left Panel — Full Crisp 3D Temple & Explorer Visible on Right) */}
+        {gameState === 'title' && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-5 sm:justify-start sm:pl-8">
+            <div className="card-3d pointer-events-auto max-w-md rounded-2xl px-6 py-5 text-left sm:px-7 sm:py-6">
+              {/* Custom Inline SVG Temple Emblem Lockup */}
+              <div className="flex items-center gap-2.5">
+                <svg
+                  viewBox="0 0 36 36"
+                  className="h-9 w-9 shrink-0"
+                  aria-hidden="true"
+                >
+                  <rect x="2" y="2" width="32" height="32" rx="8" fill="#E5B454" />
+                  <path d="M18 7L28 26H8L18 7Z" fill="#14171C" />
+                  <path d="M18 13L23 26H13L18 13Z" fill="#FF542E" />
+                  <circle cx="18" cy="18.5" r="2.2" fill="#22C58B" />
+                </svg>
+                <h2 className="font-display text-2xl font-semibold tracking-tight text-[#F3F2EC]">
+                  Cipher Runner <span className="italic text-[#E5B454]">3D</span>
+                </h2>
+              </div>
+
+              <p className="mt-2.5 text-sm leading-relaxed text-[#A9B1BC]">
+                Sprint across the sunlit ancient temple causeway. Write 1 line of code to Jump
+                chasms, Slide under stone arches, and Dash through rune gates.
+              </p>
+
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <div className="tray-3d inline-flex rounded-lg p-1 text-xs font-semibold">
+                  {(['cpp', 'javascript'] as Language[]).map((lang) => (
+                    <button
+                      key={lang}
+                      type="button"
+                      onClick={() => setLanguage(lang)}
+                      className={`rounded-md px-3 py-1.5 transition ${
+                        language === lang
+                          ? 'bg-[#E5B454] text-[#14120D] shadow-[0_2px_0_#8A6118]'
+                          : 'text-[#99A1AC] hover:text-[#F3F2EC]'
+                      }`}
+                    >
+                      {lang === 'cpp' ? 'C++' : 'JavaScript'}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="tray-3d inline-flex rounded-lg p-1 text-xs font-semibold">
+                  {(['beginner', 'fundamentals', 'oop'] as GameTier[]).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setTier(t)}
+                      className={`rounded-md px-2.5 py-1.5 capitalize transition ${
+                        tier === t
+                          ? 'bg-[#FF542E] text-white shadow-[0_2px_0_#9E240A]'
+                          : 'text-[#99A1AC] hover:text-[#F3F2EC]'
+                      }`}
+                    >
+                      {t === 'oop' ? 'OOP' : t}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  data-start="true"
+                  onClick={startRun}
+                  className="btn-3d-brass inline-flex h-11 items-center gap-2 rounded-xl px-7 text-sm"
+                >
+                  <Play className="h-4 w-4 fill-current" />
+                  Start Temple Run
+                </button>
+                <span className="font-mono text-xs font-medium text-[#8D96A3]">
+                  Best <strong className="text-[#F3F2EC]">{bestScore}</strong>
+                </span>
+              </div>
+
+              <p className="mt-3.5 text-[11px] font-medium text-[#788290]">
+                Left/Right Grab Relics · 1-Line Code Clears Obstacles · Esc Pause
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* PAUSED MODAL */}
+        {gameState === 'paused' && (
+          <div className="absolute inset-0 flex items-center justify-center bg-[#0B0D10]/70 p-6 text-center">
+            <div className="card-3d w-full max-w-sm rounded-2xl p-6">
+              <h2 className="font-display text-2xl font-semibold text-[#F3F2EC]">Run Paused</h2>
+              <p className="mt-1 font-mono text-xs text-[#8D96A3]">
+                {distanceM}m · {relics} Relics · Score {score}
+              </p>
+              <div className="mt-5 flex items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setGameState('playing')}
+                  className="btn-3d-brass inline-flex h-10 items-center gap-2 rounded-lg px-5 text-xs"
+                >
+                  <Play className="h-3.5 w-3.5 fill-current" />
+                  Resume
+                </button>
+                <button
+                  type="button"
+                  onClick={startRun}
+                  className="btn-3d-obsidian inline-flex h-10 items-center gap-2 rounded-lg px-5 text-xs"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Restart
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* GAME OVER MODAL */}
         {gameState === 'gameover' && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#070B1E]/90 p-6 text-center">
-            <p className="text-xs font-bold uppercase tracking-widest text-rose-400">
-              Temple Run Ended
-            </p>
-            <h2 className="mt-2 text-3xl font-extrabold text-white tabular-nums">{score} pts</h2>
-            <p className="mt-2 text-sm text-slate-300">
-              Distance {distanceM}m · Relics {relics} · Best {Math.max(bestScore, score)} pts
-            </p>
-            <div className="mt-6 flex items-center gap-3">
-              <button
-                type="button"
-                onClick={startRun}
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-6 py-2.5 text-sm font-bold text-slate-950 hover:brightness-110 transition"
-              >
-                <RotateCcw className="h-4 w-4" />
-                Run Again
-              </button>
-              <button
-                type="button"
-                onClick={onExit}
-                className="rounded-xl border border-slate-700 bg-[#0E152B] px-5 py-2.5 text-sm font-semibold text-slate-200 hover:text-white transition"
-              >
-                Back to Games
-              </button>
+          <div className="absolute inset-0 flex items-center justify-center bg-[#0B0D10]/72 p-6 text-center">
+            <div className="card-3d w-full max-w-md rounded-2xl p-6 sm:p-7">
+              <p className="font-mono text-xs font-semibold uppercase tracking-widest text-[#FF542E]">
+                Temple Run Ended
+              </p>
+              <h2 className="mt-2 font-mono text-4xl font-semibold text-[#F3F2EC] tabular-nums">
+                {score} <span className="text-base font-medium text-[#8D96A3]">pts</span>
+              </h2>
+              <div className="mt-4 grid grid-cols-3 gap-2.5 text-center tabular-nums">
+                <div className="tray-3d rounded-lg px-2 py-2.5">
+                  <p className="text-[10px] font-semibold uppercase text-[#8D96A3]">Distance</p>
+                  <p className="mt-0.5 font-mono text-sm font-semibold text-[#F3F2EC]">
+                    {distanceM}m
+                  </p>
+                </div>
+                <div className="tray-3d rounded-lg px-2 py-2.5">
+                  <p className="text-[10px] font-semibold uppercase text-[#8D96A3]">Relics</p>
+                  <p className="mt-0.5 font-mono text-sm font-semibold text-[#E5B454]">
+                    {relics}
+                  </p>
+                </div>
+                <div className="tray-3d rounded-lg px-2 py-2.5">
+                  <p className="text-[10px] font-semibold uppercase text-[#8D96A3]">Best</p>
+                  <p className="mt-0.5 font-mono text-sm font-semibold text-[#22C58B]">
+                    {Math.max(bestScore, score)}
+                  </p>
+                </div>
+              </div>
+              <div className="mt-6 flex items-center justify-center gap-3">
+                <button
+                  type="button"
+                  data-start="true"
+                  onClick={startRun}
+                  className="btn-3d-brass inline-flex h-11 items-center gap-2 rounded-lg px-6 text-xs"
+                >
+                  <RotateCcw className="h-4 w-4" />
+                  Run Again
+                </button>
+                <button
+                  type="button"
+                  onClick={onExit}
+                  className="btn-3d-obsidian inline-flex h-11 items-center rounded-lg px-5 text-xs"
+                >
+                  Back to Games
+                </button>
+              </div>
             </div>
           </div>
         )}
       </div>
 
-      {/* 1-Line Temple Rune Console */}
-      <div className="rounded-2xl border border-slate-800 bg-[#0E152B] p-4 sm:p-5">
+      {/* Machined Obsidian 1-Line Temple Rune Console */}
+      <div className="card-3d rounded-2xl p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-400">
+            <div className="flex items-center gap-1.5 font-mono text-xs font-semibold text-[#E5B454]">
               <Shield className="h-3.5 w-3.5" />
-              Approaching Obstacle: {hazardActionLabel(activeHazardKind)} ·{' '}
+              Approaching: {hazardActionLabel(activeHazardKind)} ·{' '}
               {language === 'cpp' ? 'C++' : 'JavaScript'} · {tier === 'oop' ? 'OOP' : tier}
             </div>
-            <p className="mt-1 text-base font-semibold text-white">{activeChallenge.prompt}</p>
+            <p className="mt-1 text-base font-semibold text-[#F3F2EC]">{activeChallenge.prompt}</p>
           </div>
 
           <div className="flex items-center gap-2">
@@ -908,7 +1353,7 @@ export const CipherRunnerGame: React.FC<CipherRunnerGameProps> = ({
               type="button"
               onClick={() => moveLane(-1)}
               disabled={gameState !== 'playing'}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-[#060918] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-amber-400/50 disabled:opacity-40 transition"
+              className="btn-3d-obsidian inline-flex h-9 items-center gap-1 rounded-lg px-3.5 text-xs disabled:opacity-40"
             >
               <ChevronLeft className="h-4 w-4" />
               Left
@@ -917,7 +1362,7 @@ export const CipherRunnerGame: React.FC<CipherRunnerGameProps> = ({
               type="button"
               onClick={() => moveLane(1)}
               disabled={gameState !== 'playing'}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-[#060918] px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-amber-400/50 disabled:opacity-40 transition"
+              className="btn-3d-obsidian inline-flex h-9 items-center gap-1 rounded-lg px-3.5 text-xs disabled:opacity-40"
             >
               Right
               <ChevronRight className="h-4 w-4" />
@@ -941,26 +1386,26 @@ export const CipherRunnerGame: React.FC<CipherRunnerGameProps> = ({
             placeholder={`Type 1 line to clear: ${activeChallenge.placeholder}`}
             spellCheck={false}
             autoComplete="off"
-            className="flex-1 rounded-xl border border-slate-700 bg-[#060918] px-4 py-2.5 font-mono text-sm text-amber-200 placeholder:text-slate-500 focus:border-amber-400 focus:outline-none disabled:opacity-50"
+            className="screen-3d-dark flex-1 rounded-lg px-4 py-2.5 font-mono text-sm text-[#F3F2EC] placeholder:text-[#68717D] focus:outline-2 focus:outline-[#E5B454] disabled:opacity-50"
           />
           <button
             type="submit"
             disabled={gameState !== 'playing'}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-5 py-2.5 text-sm font-bold text-slate-950 hover:brightness-110 disabled:opacity-40 transition"
+            className="btn-3d-brass inline-flex h-11 items-center justify-center gap-2 rounded-lg px-6 text-sm disabled:opacity-40"
           >
             Execute Move
           </button>
         </form>
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="text-xs text-slate-400">Or choose the valid line:</span>
+          <span className="text-xs font-medium text-[#8D96A3]">Or choose the valid line:</span>
           {displayChips.map((chip) => (
             <button
               key={chip}
               type="button"
               disabled={gameState !== 'playing'}
               onClick={() => submitCode(chip)}
-              className="rounded-lg border border-slate-700/80 bg-[#060918] px-3 py-1.5 font-mono text-xs text-slate-200 hover:border-amber-400/60 hover:text-amber-200 disabled:opacity-40 transition"
+              className="btn-3d-obsidian rounded-lg px-3 py-1.5 font-mono text-xs text-[#F3F2EC] disabled:opacity-40"
             >
               {chip}
             </button>
@@ -969,8 +1414,8 @@ export const CipherRunnerGame: React.FC<CipherRunnerGameProps> = ({
 
         {feedback && (
           <p
-            className={`mt-2.5 text-xs font-medium ${
-              feedback.ok ? 'text-emerald-400' : 'text-rose-400'
+            className={`mt-2.5 text-xs font-semibold ${
+              feedback.ok ? 'text-[#22C58B]' : 'text-[#FF785A]'
             }`}
           >
             {feedback.text}

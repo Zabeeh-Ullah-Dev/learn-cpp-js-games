@@ -8,11 +8,22 @@ export default defineConfig({
     dedupe: ['react', 'react-dom'],
   },
   optimizeDeps: {
-    include: ['react', 'react-dom', 'react-dom/client', 'lucide-react'],
+    include: [
+      'react',
+      'react-dom',
+      'react-dom/client',
+      'lucide-react',
+      'three',
+      'react-router-dom',
+      'zustand',
+      'framer-motion',
+      'recharts',
+    ],
   },
   server: {
     port: 3000,
     host: '0.0.0.0',
+    allowedHosts: true,
     hmr: process.env.DISABLE_HMR === 'true' ? false : undefined,
   },
 });
