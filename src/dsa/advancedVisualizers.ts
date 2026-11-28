@@ -569,6 +569,147 @@ export function generateBalancedParensSteps(rawExpr: string): StackStep[] {
 }
 
 // ============================================================
+// QUEUE: FIFO ENQUEUE / DEQUEUE VISUALIZER
+// ============================================================
+export interface QueueStep {
+  queue: number[];
+  dequeued: number[];
+  operation: 'init' | 'enqueue' | 'dequeue' | 'peek' | 'done';
+  activeValue: number | null;
+  activeLine: number;
+  stateLabel: string;
+  note: string;
+}
+
+export const QUEUE_META: AlgorithmMeta = {
+  title: 'Queue — FIFO Operations',
+  timeBest: 'O(1)',
+  timeAvg: 'O(1)',
+  timeWorst: 'O(1)',
+  space: 'O(n)',
+  summary:
+    'Enqueues incoming elements at the Rear and dequeues oldest elements from the Front in strict First-In, First-Out order.',
+  relatedTopic: 'Stacks & Queues',
+  cppLines: [
+    'queue<int> q;',
+    'for (int x : incoming) {',
+    '  q.push(x); // enqueue at rear',
+    '}',
+    'while (!q.empty()) {',
+    '  int front = q.front(); // inspect front',
+    '  q.pop(); // dequeue from front',
+    '}',
+  ],
+  jsLines: [
+    'const queue = [];',
+    'for (const x of incoming) {',
+    '  queue.push(x); // enqueue at rear',
+    '}',
+    'while (queue.length > 0) {',
+    '  const front = queue[0]; // inspect front',
+    '  queue.shift(); // dequeue from front',
+    '}',
+  ],
+};
+
+export function generateQueueSteps(inputValues: number[]): QueueStep[] {
+  const incoming = (inputValues.length >= 2 ? inputValues : [14, 27, 42, 58, 73]).slice(0, 7);
+  const queue: number[] = [];
+  const dequeued: number[] = [];
+  const steps: QueueStep[] = [];
+
+  steps.push({
+    queue: [],
+    dequeued: [],
+    operation: 'init',
+    activeValue: null,
+    activeLine: 0,
+    stateLabel: 'Initialize',
+    note: `Created empty FIFO queue ready to process [${incoming.join(', ')}].`,
+  });
+
+  // Enqueue first 3 elements, then interleave dequeue & enqueue so users see live FIFO flow
+  const initialBatch = Math.min(3, incoming.length);
+  for (let i = 0; i < initialBatch; i++) {
+    const val = incoming[i];
+    queue.push(val);
+    steps.push({
+      queue: [...queue],
+      dequeued: [...dequeued],
+      operation: 'enqueue',
+      activeValue: val,
+      activeLine: 2,
+      stateLabel: `Enqueue ${val}`,
+      note: `Enqueued ${val} at REAR (size = ${queue.length}, FRONT = ${queue[0]}).`,
+    });
+  }
+
+  for (let i = initialBatch; i < incoming.length; i++) {
+    if (queue.length > 0) {
+      const front = queue[0];
+      steps.push({
+        queue: [...queue],
+        dequeued: [...dequeued],
+        operation: 'peek',
+        activeValue: front,
+        activeLine: 5,
+        stateLabel: `Peek Front (${front})`,
+        note: `FRONT pointer inspects oldest item ${front} before removing it.`,
+      });
+      queue.shift();
+      dequeued.push(front);
+      steps.push({
+        queue: [...queue],
+        dequeued: [...dequeued],
+        operation: 'dequeue',
+        activeValue: front,
+        activeLine: 6,
+        stateLabel: `Dequeue ${front}`,
+        note: `Dequeued ${front} from FRONT. Processed output: [${dequeued.join(', ')}].`,
+      });
+    }
+
+    const val = incoming[i];
+    queue.push(val);
+    steps.push({
+      queue: [...queue],
+      dequeued: [...dequeued],
+      operation: 'enqueue',
+      activeValue: val,
+      activeLine: 2,
+      stateLabel: `Enqueue ${val}`,
+      note: `Enqueued ${val} at REAR while keeping earlier elements at the front.`,
+    });
+  }
+
+  while (queue.length > 0) {
+    const front = queue.shift()!;
+    dequeued.push(front);
+    steps.push({
+      queue: [...queue],
+      dequeued: [...dequeued],
+      operation: 'dequeue',
+      activeValue: front,
+      activeLine: 6,
+      stateLabel: `Dequeue ${front}`,
+      note: `Dequeued ${front} from FRONT in exact arrival order.`,
+    });
+  }
+
+  steps.push({
+    queue: [],
+    dequeued: [...dequeued],
+    operation: 'done',
+    activeValue: null,
+    activeLine: 7,
+    stateLabel: 'FIFO Complete',
+    note: `All items drained in strict FIFO order: [${dequeued.join(' → ')}].`,
+  });
+
+  return steps;
+}
+
+// ============================================================
 // DYNAMIC PROGRAMMING: 0/1 KNAPSACK TABLE VISUALIZER
 // ============================================================
 export interface KnapsackItem {

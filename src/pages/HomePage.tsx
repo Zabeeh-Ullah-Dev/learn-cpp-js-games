@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   BookOpen,
+  Box,
   Calendar,
   Code2,
   ExternalLink,
@@ -15,9 +16,11 @@ import {
   Terminal,
   Trophy,
 } from 'lucide-react';
-import { Hero3DCanvas } from '../components/3d/Hero3DCanvas';
 import { DifficultyBadge, StatusIndicator } from '../components/common/DifficultyBadge';
+import { ParallaxLayer, ScrollReveal, TiltCard } from '../components/ui/MotionPrimitives';
 import { CREATOR_INFO, CREATOR_SOCIAL_LINKS } from '../data/creator';
+
+const Hero3DCanvas = lazy(() => import('../components/3d/Hero3DCanvas'));
 import {
   DSA_PROBLEMS,
   DSA_TOPICS,
@@ -113,25 +116,32 @@ export const HomePage: React.FC = () => {
             Learn programming fundamentals, master object-oriented concepts, and solve real-world algorithmic challenges.
           </p>
 
-          <div className="flex flex-wrap items-center gap-3 pt-1">
+          <div className="flex flex-wrap items-center gap-2.5 pt-1">
             <Link
               to="/learn"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md text-sm cv-btn-primary"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-md text-[13px] cv-btn-primary"
             >
               <span>Start Learning</span>
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-3.5 h-3.5" />
             </Link>
             <Link
               to="/dsa"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-md text-sm cv-btn-secondary"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-md text-[13px] cv-btn-secondary"
             >
               <span>Explore DSA</span>
             </Link>
             <Link
-              to="/daily"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-md text-sm bg-[#121824] border border-[#243147] text-amber-300 hover:border-amber-500/45 transition-colors font-medium"
+              to="/visualizer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-md text-[13px] cv-btn-secondary border-cyan-500/35 text-cyan-200 hover:border-cyan-400/60"
             >
-              <Flame className="w-4 h-4" />
+              <Box className="w-3.5 h-3.5 text-cyan-400" />
+              <span>3D Visualizer</span>
+            </Link>
+            <Link
+              to="/daily"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-md text-[13px] bg-[#121824] border border-[#243147] text-amber-300 hover:border-amber-500/45 transition-colors font-medium"
+            >
+              <Flame className="w-3.5 h-3.5" />
               <span>Daily Challenge</span>
             </Link>
           </div>
@@ -154,129 +164,143 @@ export const HomePage: React.FC = () => {
           </div>
         </div>
 
-        <div className="lg:col-span-6">
-          <Hero3DCanvas />
-        </div>
+        <ParallaxLayer className="lg:col-span-6" offset={22}>
+          <Suspense
+            fallback={
+              <div className="cv-surface rounded-xl h-[410px] sm:h-[450px] lg:h-[480px] flex items-center justify-center font-mono text-xs text-cyan-400">
+                Loading interactive 3D core...
+              </div>
+            }
+          >
+            <Hero3DCanvas />
+          </Suspense>
+        </ParallaxLayer>
       </section>
 
       {/* 3 STRUCTURED LEARNING PATHS */}
-      <section className="space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-          <div className="space-y-1">
-            <p className="text-xs font-mono uppercase tracking-wider text-[#3B82F6]">
-              Curriculum Architecture
-            </p>
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#E6EDF3]">
-              Three Structured Learning Paths
-            </h2>
+      <ScrollReveal>
+        <section className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div className="space-y-1">
+              <p className="text-xs font-mono uppercase tracking-wider text-[#3B82F6]">
+                Curriculum Architecture
+              </p>
+              <h2 className="text-2xl sm:text-3xl font-bold text-[#E6EDF3]">
+                Three Structured Learning Paths
+              </h2>
+            </div>
+            <Link
+              to="/learn"
+              className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-[#E6EDF3] transition-colors"
+            >
+              <span>View full roadmap</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
           </div>
-          <Link
-            to="/learn"
-            className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-[#E6EDF3] transition-colors"
-          >
-            <span>View full roadmap</span>
-            <ArrowRight className="w-4 h-4" />
-          </Link>
-        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-          {paths.map((path) => {
-            const Icon = path.icon;
-            const pct = Math.round((path.completed / Math.max(1, path.total)) * 100);
-            return (
-              <Link
-                key={path.title}
-                to={path.to}
-                className="group cv-surface hover:border-[#32435E] rounded-xl p-6 flex flex-col justify-between gap-5 transition-colors"
-              >
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div className="w-10 h-10 rounded-lg bg-[#111826] border border-[#223047] flex items-center justify-center">
-                      <Icon className="w-5 h-5" style={{ color: path.accent }} />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {paths.map((path) => {
+              const Icon = path.icon;
+              const pct = Math.round((path.completed / Math.max(1, path.total)) * 100);
+              return (
+                <TiltCard key={path.title} className="h-full">
+                  <Link
+                    to={path.to}
+                    className="group cv-surface hover:border-[#38BDF8]/45 rounded-xl p-6 h-full flex flex-col justify-between gap-5 transition-colors"
+                  >
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <div className="w-10 h-10 rounded-lg bg-[#111826] border border-[#223047] flex items-center justify-center">
+                          <Icon className="w-5 h-5" style={{ color: path.accent }} />
+                        </div>
+                        <span className="font-mono text-[11px] text-slate-400">{path.difficulty}</span>
+                      </div>
+
+                      <div className="space-y-2">
+                        <h3 className="text-lg font-bold text-[#E6EDF3] group-hover:text-white">
+                          {path.title}
+                        </h3>
+                        <p className="text-xs font-mono text-slate-400">{path.countLabel}</p>
+                        <p className="text-sm text-slate-400 leading-relaxed">{path.description}</p>
+                      </div>
                     </div>
-                    <span className="font-mono text-[11px] text-slate-400">{path.difficulty}</span>
-                  </div>
 
-                  <div className="space-y-2">
-                    <h3 className="text-lg font-bold text-[#E6EDF3] group-hover:text-white">
-                      {path.title}
-                    </h3>
-                    <p className="text-xs font-mono text-slate-400">{path.countLabel}</p>
-                    <p className="text-sm text-slate-400 leading-relaxed">{path.description}</p>
-                  </div>
-                </div>
-
-                <div className="space-y-2 pt-3 border-t border-[#1A2230]">
-                  <div className="flex items-center justify-between text-xs font-mono">
-                    <span className="text-slate-400">Progress</span>
-                    <span className="text-[#E6EDF3] tabular-nums">
-                      {path.completed}/{path.total} ({pct}%)
-                    </span>
-                  </div>
-                  <div className="h-1.5 rounded-sm bg-[#161E2C] overflow-hidden">
-                    <div
-                      className="h-full transition-all duration-300"
-                      style={{ width: `${pct}%`, backgroundColor: path.accent }}
-                    />
-                  </div>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      </section>
+                    <div className="space-y-2 pt-3 border-t border-[#1A2230]">
+                      <div className="flex items-center justify-between text-xs font-mono">
+                        <span className="text-slate-400">Progress</span>
+                        <span className="text-[#E6EDF3] tabular-nums">
+                          {path.completed}/{path.total} ({pct}%)
+                        </span>
+                      </div>
+                      <div className="h-1.5 rounded-sm bg-[#161E2C] overflow-hidden">
+                        <div
+                          className="h-full transition-all duration-300"
+                          style={{ width: `${pct}%`, backgroundColor: path.accent }}
+                        />
+                      </div>
+                    </div>
+                  </Link>
+                </TiltCard>
+              );
+            })}
+          </div>
+        </section>
+      </ScrollReveal>
 
       {/* FEATURED PROBLEMS */}
-      <section className="space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-          <div className="space-y-1">
-            <p className="text-xs font-mono uppercase tracking-wider text-cyan-400">
-              Interactive Practice
-            </p>
-            <h2 className="text-2xl sm:text-3xl font-bold text-[#E6EDF3]">
-              Featured Algorithmic Challenges
-            </h2>
+      <ScrollReveal delay={0.05}>
+        <section className="space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div className="space-y-1">
+              <p className="text-xs font-mono uppercase tracking-wider text-cyan-400">
+                Interactive Practice
+              </p>
+              <h2 className="text-2xl sm:text-3xl font-bold text-[#E6EDF3]">
+                Featured Algorithmic Challenges
+              </h2>
+            </div>
+            <Link
+              to="/dsa"
+              className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-[#E6EDF3] transition-colors"
+            >
+              <span>Browse all 200 problems</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
           </div>
-          <Link
-            to="/dsa"
-            className="inline-flex items-center gap-1.5 text-sm text-slate-400 hover:text-[#E6EDF3] transition-colors"
-          >
-            <span>Browse all 200 problems</span>
-            <ArrowRight className="w-4 h-4" />
-          </Link>
-        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {featuredProblems.map((prob) => {
-            const st = problemStatus[prob.id] ?? 'not-started';
-            return (
-              <Link
-                key={prob.id}
-                to={`/problem/${prob.id}`}
-                className="group cv-surface hover:border-[#32435E] rounded-xl p-5 flex flex-col justify-between gap-4 transition-colors"
-              >
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs text-slate-500">#{prob.number}</span>
-                    <DifficultyBadge difficulty={prob.difficulty} compact />
-                  </div>
-                  <h3 className="text-base font-semibold text-[#E6EDF3] group-hover:text-cyan-300 transition-colors">
-                    {prob.title}
-                  </h3>
-                  <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
-                    {prob.statement}
-                  </p>
-                </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {featuredProblems.map((prob) => {
+              const st = problemStatus[prob.id] ?? 'not-started';
+              return (
+                <TiltCard key={prob.id} maxDeg={3.5} className="h-full">
+                  <Link
+                    to={`/problem/${prob.id}`}
+                    className="group cv-surface hover:border-[#38BDF8]/40 rounded-xl p-5 h-full flex flex-col justify-between gap-4 transition-colors"
+                  >
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-xs text-slate-500">#{prob.number}</span>
+                        <DifficultyBadge difficulty={prob.difficulty} compact />
+                      </div>
+                      <h3 className="text-base font-semibold text-[#E6EDF3] group-hover:text-cyan-300 transition-colors">
+                        {prob.title}
+                      </h3>
+                      <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
+                        {prob.statement}
+                      </p>
+                    </div>
 
-                <div className="flex items-center justify-between pt-3 border-t border-[#1A2230] text-xs">
-                  <StatusIndicator status={st} />
-                  <span className="font-mono text-slate-400">{prob.topic}</span>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      </section>
+                    <div className="flex items-center justify-between pt-3 border-t border-[#1A2230] text-xs">
+                      <StatusIndicator status={st} />
+                      <span className="font-mono text-slate-400">{prob.topic}</span>
+                    </div>
+                  </Link>
+                </TiltCard>
+              );
+            })}
+          </div>
+        </section>
+      </ScrollReveal>
 
       {/* DAILY CHALLENGE & PROGRESS PREVIEW */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -373,38 +397,40 @@ export const HomePage: React.FC = () => {
       </section>
 
       {/* CREATOR PROFILE SECTION */}
-      <section className="cv-surface rounded-xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-        <div className="space-y-2.5 max-w-2xl">
-          <span className="text-xs font-mono uppercase tracking-wider text-slate-500">
-            Platform Creator
-          </span>
-          <h2 className="text-2xl font-bold text-[#E6EDF3]">{CREATOR_INFO.name}</h2>
-          <p className="text-sm font-medium text-cyan-400">{CREATOR_INFO.designation}</p>
-          <p className="text-sm text-slate-400 leading-relaxed">{CREATOR_INFO.bio}</p>
-        </div>
+      <ScrollReveal delay={0.06}>
+        <section className="cv-surface rounded-xl p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-2.5 max-w-2xl">
+            <span className="text-xs font-mono uppercase tracking-wider text-slate-500">
+              Platform Creator
+            </span>
+            <h2 className="text-2xl font-bold text-[#E6EDF3]">{CREATOR_INFO.name}</h2>
+            <p className="text-sm font-medium text-cyan-400">{CREATOR_INFO.designation}</p>
+            <p className="text-sm text-slate-400 leading-relaxed">{CREATOR_INFO.bio}</p>
+          </div>
 
-        <div className="grid grid-cols-2 gap-2.5 shrink-0 lg:w-80">
-          {CREATOR_SOCIAL_LINKS.map((link) => {
-            const Icon = SOCIAL_ICON[link.id];
-            const external = link.id !== 'email';
-            return (
-              <a
-                key={link.id}
-                href={link.url}
-                target={external ? '_blank' : undefined}
-                rel={external ? 'noopener noreferrer' : undefined}
-                className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-md bg-[#111723] border border-[#223047] hover:border-[#3B82F6]/55 text-xs font-medium text-slate-200 hover:text-white transition-colors"
-              >
-                <span className="flex items-center gap-2">
-                  <Icon className="w-3.5 h-3.5 text-[#3B82F6]" />
-                  <span>{link.label}</span>
-                </span>
-                <ExternalLink className="w-3 h-3 text-slate-500" />
-              </a>
-            );
-          })}
-        </div>
-      </section>
+          <div className="grid grid-cols-2 gap-2.5 shrink-0 lg:w-80">
+            {CREATOR_SOCIAL_LINKS.map((link) => {
+              const Icon = SOCIAL_ICON[link.id];
+              const external = link.id !== 'email';
+              return (
+                <a
+                  key={link.id}
+                  href={link.url}
+                  target={external ? '_blank' : undefined}
+                  rel={external ? 'noopener noreferrer' : undefined}
+                  className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-md bg-[#111723] border border-[#223047] hover:border-[#3B82F6]/55 text-xs font-medium text-slate-200 hover:text-white transition-colors"
+                >
+                  <span className="flex items-center gap-2">
+                    <Icon className="w-3.5 h-3.5 text-[#3B82F6]" />
+                    <span>{link.label}</span>
+                  </span>
+                  <ExternalLink className="w-3 h-3 text-slate-500" />
+                </a>
+              );
+            })}
+          </div>
+        </section>
+      </ScrollReveal>
     </div>
   );
 };

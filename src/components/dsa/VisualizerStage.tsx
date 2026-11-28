@@ -18,6 +18,7 @@ import {
   type DijkstraStep,
   type KnapsackDpStep,
   type NQueensStep,
+  type QueueStep,
   type StackStep,
 } from '../../dsa/advancedVisualizers';
 
@@ -31,6 +32,7 @@ export type VisualizerAlgoId =
   | 'binary-search'
   | 'linked-list'
   | 'stack-parens'
+  | 'queue-fifo'
   | 'bst'
   | 'bfs'
   | 'dfs'
@@ -270,6 +272,49 @@ export const VisualizerStage: React.FC<VisualizerStageProps> = ({ algoId, step, 
               })
             )}
           </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 4B) QUEUE (FIFO OPERATIONS)
+  if (algoId === 'queue-fifo') {
+    const s = step as QueueStep;
+    return (
+      <div className="space-y-4 p-4 rounded-lg bg-[#090D14] border border-[#1A2434]">
+        <div className="flex items-center justify-between font-mono text-[11px] uppercase tracking-wider">
+          <span className="text-emerald-400">← FRONT (Dequeue)</span>
+          <span className="text-cyan-400">REAR (Enqueue) ←</span>
+        </div>
+        <div className="min-h-28 p-4 rounded-lg bg-[#0D131E] border border-[#1F2C40] flex items-center justify-center gap-2.5 overflow-x-auto">
+          {s.queue.length === 0 ? (
+            <span className="font-mono text-xs text-slate-500">[ empty FIFO queue ]</span>
+          ) : (
+            s.queue.map((val, idx) => {
+              const isFront = idx === 0;
+              const isRear = idx === s.queue.length - 1;
+              return (
+                <div
+                  key={`${idx}-${val}`}
+                  className={`w-14 h-14 rounded-lg border font-mono text-sm font-bold flex flex-col items-center justify-center shrink-0 transition-colors ${
+                    isFront
+                      ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
+                      : isRear && s.operation === 'enqueue'
+                        ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200'
+                        : 'bg-[#152033] border-[#2B3D5C] text-slate-200'
+                  }`}
+                >
+                  <span>{val}</span>
+                  <span className="text-[9px] text-slate-400">
+                    {isFront ? 'FRONT' : isRear ? 'REAR' : `#${idx}`}
+                  </span>
+                </div>
+              );
+            })
+          )}
+        </div>
+        <div className="px-3 py-2 rounded bg-[#0D131E] border border-[#1E2A3D] font-mono text-xs text-emerald-300">
+          Dequeued Output: [{s.dequeued.join(' → ')}]
         </div>
       </div>
     );

@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Navbar } from './components/layout/Navbar';
 import { Footer } from './components/layout/Footer';
 import { GlobalSearchModal } from './components/layout/GlobalSearchModal';
-import { CodeVerseBackground3D } from './components/3d/CodeVerseBackground3D';
 import { HomePage } from './pages/HomePage';
+
+const CodeVerseBackground3D = lazy(() => import('./components/3d/CodeVerseBackground3D'));
 import { LearnPage } from './pages/LearnPage';
 import { FundamentalsPage } from './pages/FundamentalsPage';
 import { OopPage } from './pages/OopPage';
@@ -48,7 +49,11 @@ const AppShell: React.FC = () => {
 
   return (
     <div className="relative min-h-screen flex flex-col cv-canvas text-[#E6EDF3]">
-      {!isWorkspaceRoute && <CodeVerseBackground3D />}
+      {!isWorkspaceRoute && (
+        <Suspense fallback={<div aria-hidden="true" className="fixed inset-0 z-0 bg-[#090C10]" />}>
+          <CodeVerseBackground3D />
+        </Suspense>
+      )}
 
       <div className="relative z-10 min-h-screen w-full min-w-0 flex flex-col">
         <Navbar onOpenSearch={() => setSearchOpen(true)} />

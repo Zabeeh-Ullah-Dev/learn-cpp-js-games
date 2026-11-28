@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Float, Sparkles } from '@react-three/drei';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { detectWebGLCapabilities } from '../../utils/webgl';
 
 // Pre-allocated math helpers outside render loop (zero per-frame GC)
 const _dummy = new THREE.Object3D();
@@ -10,23 +11,6 @@ const _vecA = new THREE.Vector3();
 const _vecB = new THREE.Vector3();
 const _lerpPos = new THREE.Vector3();
 const _color = new THREE.Color();
-
-function detectSoftwareWebGL(): { supported: boolean; isSoftwareGl: boolean } {
-  if (typeof document === 'undefined') return { supported: false, isSoftwareGl: true };
-  try {
-    const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
-    if (!gl) return { supported: false, isSoftwareGl: true };
-    const ext = gl.getExtension('WEBGL_debug_renderer_info');
-    const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
-    const gpu = String(gl.getParameter(param) ?? '');
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
-    const isSoftwareGl = /SwiftShader|llvmpipe|softpipe|Software|Basic Render|Mesa/i.test(gpu);
-    return { supported: true, isSoftwareGl };
-  } catch {
-    return { supported: false, isSoftwareGl: true };
-  }
-}
 
 /** Deterministic PRNG so low-poly terrain and graph topology stay reproducible */
 function mulberry32(seed: number): () => number {
@@ -596,7 +580,7 @@ const InteractiveCameraRig: React.FC<{ pointerRef: React.RefObject<{ x: number; 
 
 export const CodeVerseBackground3D: React.FC = () => {
   const pointerRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
-  const [{ supported, isSoftwareGl }] = useState(() => detectSoftwareWebGL());
+  const [{ supported, isSoftwareGl }] = useState(() => detectWebGLCapabilities());
   const [reducedMotion, setReducedMotion] = useState(false);
 
   useEffect(() => {
@@ -689,3 +673,5 @@ export const CodeVerseBackground3D: React.FC = () => {
     </div>
   );
 };
+
+export default CodeVerseBackground3D;

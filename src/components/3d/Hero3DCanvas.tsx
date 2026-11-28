@@ -648,6 +648,85 @@ export const Hero3DCanvas: React.FC = () => {
     let curRotY = 0.38;
     let curRotX = 0.16;
 
+    // =====================================================================
+    // AMBIENT FLOATING GEOMETRIC SATELLITES & GLOWING CYAN/BLUE PARTICLES
+    // =====================================================================
+    const satelliteGroup = new THREE.Group();
+    const satOctGeo = new THREE.OctahedronGeometry(0.16, 0);
+    const satIcoGeo = new THREE.IcosahedronGeometry(0.14, 0);
+    geometriesToDispose.push(satOctGeo, satIcoGeo);
+
+    const satSpecs: { pos: [number, number, number]; phase: number; speed: number; useCyan: boolean }[] = [
+      { pos: [-2.85, 1.35, -0.8], phase: 0.4, speed: 0.75, useCyan: true },
+      { pos: [2.9, 1.15, -0.6], phase: 1.9, speed: 0.68, useCyan: false },
+      { pos: [-2.4, -0.85, 1.15], phase: 3.1, speed: 0.82, useCyan: false },
+      { pos: [2.55, -0.75, 1.05], phase: 4.5, speed: 0.72, useCyan: true },
+      { pos: [0.15, 2.25, -1.6], phase: 2.3, speed: 0.62, useCyan: true },
+    ];
+    const satMeshes: THREE.Mesh[] = [];
+    satSpecs.forEach((spec, idx) => {
+      const m = new THREE.Mesh(
+        idx % 2 === 0 ? satOctGeo : satIcoGeo,
+        spec.useCyan ? cyanEnergyMat : sapphireEnergyMat
+      );
+      m.position.set(...spec.pos);
+      m.userData = { baseY: spec.pos[1], phase: spec.phase, speed: spec.speed };
+      satelliteGroup.add(m);
+      satMeshes.push(m);
+    });
+    scene.add(satelliteGroup);
+
+    // Subtle glowing blue & cyan drifting particle field (procedural radial dot texture)
+    const pCanvas = document.createElement('canvas');
+    pCanvas.width = 64;
+    pCanvas.height = 64;
+    const pCtx = pCanvas.getContext('2d')!;
+    const pGrad = pCtx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    pGrad.addColorStop(0, 'rgba(186, 230, 253, 1)');
+    pGrad.addColorStop(0.35, 'rgba(56, 189, 248, 0.75)');
+    pGrad.addColorStop(1, 'rgba(37, 99, 235, 0)');
+    pCtx.fillStyle = pGrad;
+    pCtx.fillRect(0, 0, 64, 64);
+    const particleTex = new THREE.CanvasTexture(pCanvas);
+    particleTex.colorSpace = THREE.SRGBColorSpace;
+
+    const pCount = 96;
+    const pPositions = new Float32Array(pCount * 3);
+    const pColors = new Float32Array(pCount * 3);
+    for (let i = 0; i < pCount; i++) {
+      const angle = (i / pCount) * Math.PI * 2 * 3.7;
+      const rad = 1.9 + ((i * 19) % 100) * 0.026;
+      const y = (((i * 31) % 100) / 100 - 0.5) * 4.4;
+      pPositions[i * 3] = Math.cos(angle) * rad;
+      pPositions[i * 3 + 1] = y;
+      pPositions[i * 3 + 2] = Math.sin(angle) * rad - 0.3;
+
+      const isCyan = i % 2 === 0;
+      pColors[i * 3] = isCyan ? 0.22 : 0.38;
+      pColors[i * 3 + 1] = isCyan ? 0.82 : 0.65;
+      pColors[i * 3 + 2] = isCyan ? 0.98 : 0.98;
+    }
+    const particleGeo = new THREE.BufferGeometry();
+    particleGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+    particleGeo.setAttribute('color', new THREE.BufferAttribute(pColors, 3));
+    geometriesToDispose.push(particleGeo);
+
+    const particleMat = new THREE.PointsMaterial({
+      size: 0.14,
+      map: particleTex,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    materialsToDispose.push(particleMat);
+    const particleField = new THREE.Points(particleGeo, particleMat);
+    scene.add(particleField);
+
+    let hoverOffsetX = 0;
+    let hoverOffsetY = 0;
+
     const onPointerDown = (e: PointerEvent) => {
       isDragging = true;
       lastX = e.clientX;
@@ -656,6 +735,10 @@ export const Hero3DCanvas: React.FC = () => {
       if (renderer) renderer.domElement.style.cursor = 'grabbing';
     };
     const onPointerMove = (e: PointerEvent) => {
+      const nx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+      const ny = (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
+      hoverOffsetX = nx * 0.22;
+      hoverOffsetY = ny * 0.14;
       if (!isDragging) return;
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
@@ -670,7 +753,7 @@ export const Hero3DCanvas: React.FC = () => {
     };
 
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
-    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
     window.addEventListener('pointerup', onPointerUp);
 
     const syncSize = () => {
@@ -730,10 +813,22 @@ export const Hero3DCanvas: React.FC = () => {
         }
       }
 
-      curRotY = THREE.MathUtils.damp(curRotY, targetRotY, 5.5, dt);
-      curRotX = THREE.MathUtils.damp(curRotX, targetRotX, 5.5, dt);
+      curRotY = THREE.MathUtils.damp(curRotY, targetRotY + hoverOffsetX, 5.2, dt);
+      curRotX = THREE.MathUtils.damp(curRotX, targetRotX + hoverOffsetY, 5.2, dt);
       rootGroup.rotation.y = curRotY;
       rootGroup.rotation.x = curRotX;
+
+      // Subtle mouse-responsive float for ambient geometric satellites & glowing particles
+      satelliteGroup.rotation.y = elapsed * 0.14 + hoverOffsetX * 1.1;
+      satelliteGroup.rotation.x = hoverOffsetY * 0.8;
+      for (let i = 0; i < satMeshes.length; i++) {
+        const sat = satMeshes[i];
+        sat.position.y = sat.userData.baseY + Math.sin(elapsed * sat.userData.speed + sat.userData.phase) * 0.24;
+        sat.rotation.x = elapsed * 0.5 + sat.userData.phase;
+        sat.rotation.y = elapsed * 0.65;
+      }
+      particleField.rotation.y = -elapsed * 0.06 + hoverOffsetX * 0.6;
+      particleField.rotation.x = hoverOffsetY * 0.4;
 
       const activeMode = modeRef.current;
       quantumGroup.visible = activeMode === 'quantum';
@@ -814,6 +909,7 @@ export const Hero3DCanvas: React.FC = () => {
       bumpTex.dispose();
       dialTex.dispose();
       shadowTex.dispose();
+      particleTex.dispose();
       geometriesToDispose.forEach((g) => g.dispose());
       materialsToDispose.forEach((m) => m.dispose());
       renderer?.dispose();
@@ -879,3 +975,5 @@ export const Hero3DCanvas: React.FC = () => {
     </div>
   );
 };
+
+export default Hero3DCanvas;

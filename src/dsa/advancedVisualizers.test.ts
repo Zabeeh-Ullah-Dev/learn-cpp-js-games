@@ -7,6 +7,7 @@ import {
   generateHeapSortSteps,
   generateKnapsackSteps,
   generateNQueensSteps,
+  generateQueueSteps,
   generateSelectionSortSteps,
 } from './advancedVisualizers';
 
@@ -39,6 +40,14 @@ test('Balanced Parentheses stack visualizer detects valid and invalid expression
 
   const invalidSteps = generateBalancedParensSteps('([)]');
   assert.equal(invalidSteps[invalidSteps.length - 1].valid, false);
+});
+
+test('Queue FIFO visualizer drains items in strict arrival order', () => {
+  const input = [11, 22, 33, 44, 55];
+  const steps = generateQueueSteps(input);
+  const last = steps[steps.length - 1];
+  assert.deepEqual(last.queue, []);
+  assert.deepEqual(last.dequeued, input);
 });
 
 test('0/1 Knapsack DP computes exact optimal value', () => {

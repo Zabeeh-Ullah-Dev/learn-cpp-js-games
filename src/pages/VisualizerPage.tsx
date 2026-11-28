@@ -1,10 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
 import {
   BookOpen,
+  Box,
   Code2,
   FastForward,
+  Layers,
   Pause,
   Play,
   RotateCcw,
@@ -35,16 +37,21 @@ import {
   EXTENDED_SORT_META,
   KNAPSACK_META,
   NQUEENS_META,
+  QUEUE_META,
   STACK_PARENS_META,
   generateBalancedParensSteps,
   generateDijkstraSteps,
   generateHeapSortSteps,
   generateKnapsackSteps,
   generateNQueensSteps,
+  generateQueueSteps,
   generateSelectionSortSteps,
 } from '../dsa/advancedVisualizers';
 import { VisualizerStage, type VisualizerAlgoId } from '../components/dsa/VisualizerStage';
 import { useCodeverseStore } from '../store/useCodeverseStore';
+import { detectWebGLCapabilities } from '../utils/webgl';
+
+const Visualizer3DStage = lazy(() => import('../components/dsa/Visualizer3DStage'));
 
 interface AlgoCatalogEntry {
   id: VisualizerAlgoId;
@@ -64,6 +71,7 @@ const ALGO_CATALOG: AlgoCatalogEntry[] = [
   { id: 'binary-search', group: 'Sorting & Search', label: 'Binary Search', topicSlug: 'searching-sorting', meta: BINARY_SEARCH_META },
   { id: 'linked-list', group: 'Linear & Trees', label: 'Linked List Reverse', topicSlug: 'linked-lists', meta: LINKED_LIST_META },
   { id: 'stack-parens', group: 'Linear & Trees', label: 'Stack Parentheses', topicSlug: 'stacks-queues', meta: STACK_PARENS_META },
+  { id: 'queue-fifo', group: 'Linear & Trees', label: 'Queue (FIFO)', topicSlug: 'stacks-queues', meta: QUEUE_META },
   { id: 'bst', group: 'Linear & Trees', label: 'BST Traversals', topicSlug: 'trees', meta: BST_META },
   { id: 'bfs', group: 'Graphs', label: 'Graph BFS', topicSlug: 'graphs', meta: GRAPH_META.bfs },
   { id: 'dfs', group: 'Graphs', label: 'Graph DFS', topicSlug: 'graphs', meta: GRAPH_META.dfs },
@@ -96,6 +104,9 @@ export const VisualizerPage: React.FC = () => {
     : 'bubble';
 
   const [algoId, setAlgoId] = useState<VisualizerAlgoId>(validInitial);
+  const [viewMode, setViewMode] = useState<'3d' | '2d'>(() =>
+    detectWebGLCapabilities().supported ? '3d' : '2d'
+  );
   const [language, setLanguage] = useState<'cpp' | 'javascript'>('javascript');
   const [editorMode, setEditorMode] = useState<'trace' | 'sandbox'>('trace');
   const [stepIdx, setStepIdx] = useState(0);
@@ -164,6 +175,8 @@ export const VisualizerPage: React.FC = () => {
         return generateLinkedListReverseSteps(parsedArray.slice(0, 7));
       case 'stack-parens':
         return generateBalancedParensSteps(parensInput);
+      case 'queue-fifo':
+        return generateQueueSteps(parsedArray.slice(0, 7));
       case 'bst':
         return bstMode === 'search'
           ? generateBstSearchSteps(bstRoot, Number(bstTarget) || 40)
@@ -538,6 +551,7 @@ export const VisualizerPage: React.FC = () => {
               algoId === 'quick' ||
               algoId === 'heap' ||
               algoId === 'linked-list' ||
+              algoId === 'queue-fifo' ||
               algoId === 'binary-search') && (
               <div className="flex flex-wrap items-center gap-2 flex-1">
                 <label className="text-xs font-mono text-slate-400 shrink-0" htmlFor="vis-array-input">
@@ -678,10 +692,64 @@ export const VisualizerPage: React.FC = () => {
                 </select>
               </div>
             )}
+            {/* 3D Interactive vs 2D Schematic View Switcher */}
+            <div
+              role="tablist"
+              aria-label="Visualization rendering mode"
+              className="flex items-center gap-1 p-0.5 rounded-md bg-[#090D14] border border-[#1E2A3D] ml-auto shrink-0"
+            >
+              <button
+                type="button"
+                role="tab"
+                data-testid="visualizer-mode-3d"
+                aria-selected={viewMode === '3d'}
+                onClick={() => setViewMode('3d')}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-mono cursor-pointer transition-colors whitespace-nowrap ${
+                  viewMode === '3d'
+                    ? 'bg-[#182740] text-cyan-300 border border-[#38BDF8]/45 font-semibold'
+                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                }`}
+              >
+                <Box className="w-3.5 h-3.5" />
+                <span>3D Stage</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                data-testid="visualizer-mode-2d"
+                aria-selected={viewMode === '2d'}
+                onClick={() => setViewMode('2d')}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-mono cursor-pointer transition-colors whitespace-nowrap ${
+                  viewMode === '2d'
+                    ? 'bg-[#182740] text-cyan-300 border border-[#38BDF8]/45 font-semibold'
+                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                }`}
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>2D View</span>
+              </button>
+            </div>
           </div>
 
-          {/* Interactive Stage */}
-          <VisualizerStage algoId={algoId} step={currentStep} bstRoot={bstRoot} />
+          {/* Interactive 3D / 2D Stage */}
+          {viewMode === '3d' ? (
+            <Suspense
+              fallback={
+                <div className="h-[360px] sm:h-[400px] rounded-xl bg-[#080C14] border border-[#1E2B42] flex items-center justify-center font-mono text-xs text-cyan-300">
+                  Initializing interactive 3D engine...
+                </div>
+              }
+            >
+              <Visualizer3DStage
+                algoId={algoId}
+                step={currentStep}
+                bstRoot={bstRoot}
+                stepIdx={stepIdx}
+              />
+            </Suspense>
+          ) : (
+            <VisualizerStage algoId={algoId} step={currentStep} bstRoot={bstRoot} />
+          )}
 
           {/* Plain-English Step Explanation */}
           <div
