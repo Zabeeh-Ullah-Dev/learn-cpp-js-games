@@ -16,6 +16,7 @@ import { FUNDAMENTALS_MODULES } from '../data/fundamentals/modules';
 import { OOP_MODULES } from '../data/oop/modules';
 import { useCodeverseStore } from '../store/useCodeverseStore';
 import { DifficultyBadge, StatusIndicator } from '../components/common/DifficultyBadge';
+import { StreakCounter } from '../components/common/StreakCounter';
 
 export const DashboardPage: React.FC = () => {
   const problemStatus = useCodeverseStore((s) => s.problemStatus);
@@ -125,6 +126,9 @@ export const DashboardPage: React.FC = () => {
           <ArrowRight className="w-3.5 h-3.5" />
         </Link>
       </header>
+
+      {/* Visual Consecutive Practice Streak Counter */}
+      <StreakCounter variant="dashboard" />
 
       {/* Primary KPI Grid */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">

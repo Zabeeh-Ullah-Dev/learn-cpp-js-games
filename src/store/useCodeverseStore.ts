@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { CodeLanguage, ProblemStatus, SubmissionRecord } from '../types/codeverse';
+import { addPracticeDate, computeStreakSummary } from '../utils/streak';
 
 export interface WeeklyActivityPoint {
   day: string;
@@ -17,6 +18,7 @@ export interface CodeverseState {
   completedLessons: string[];
   completedMcqs: Record<string, number>;
   dailyHistory: string[];
+  practiceDates: string[];
   streak: {
     current: number;
     longest: number;
@@ -36,6 +38,7 @@ export interface CodeverseState {
   toggleLessonComplete: (lessonId: string, xpReward?: number) => void;
   recordMcqAnswer: (mcqId: string, selectedIndex: number, isCorrect: boolean) => void;
   touchRecentProblem: (problemId: string) => void;
+  logPracticeActivity: (todayDate?: string) => void;
   syncStreakVisit: (todayDate: string) => void;
   resetAllProgress: () => void;
 }
@@ -45,14 +48,6 @@ export function getLocalDateKey(date: Date = new Date()): string {
   const m = String(date.getMonth() + 1).padStart(2, '0');
   const d = String(date.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
-}
-
-function daysBetween(a: string, b: string): number {
-  const [ay, am, ad] = a.split('-').map(Number);
-  const [by, bm, bd] = b.split('-').map(Number);
-  const da = Date.UTC(ay, am - 1, ad);
-  const db = Date.UTC(by, bm - 1, bd);
-  return Math.round((db - da) / 86_400_000);
 }
 
 const DEFAULT_WEEKLY: WeeklyActivityPoint[] = [
@@ -84,6 +79,25 @@ function bumpTodayWeekly(
   );
 }
 
+function recordPracticeForState(
+  state: Pick<CodeverseState, 'practiceDates' | 'dailyHistory' | 'streak'>,
+  dateKey: string
+) {
+  const merged = addPracticeDate(
+    [...(state.practiceDates ?? []), ...(state.dailyHistory ?? [])],
+    dateKey
+  );
+  const summary = computeStreakSummary(merged, dateKey, state.streak?.longest ?? 0);
+  return {
+    practiceDates: merged,
+    streak: {
+      current: summary.current,
+      longest: summary.longest,
+      lastDate: dateKey,
+    },
+  };
+}
+
 export const useCodeverseStore = create<CodeverseState>()(
   persist(
     (set, get) => ({
@@ -94,6 +108,7 @@ export const useCodeverseStore = create<CodeverseState>()(
       completedLessons: [],
       completedMcqs: {},
       dailyHistory: [],
+      practiceDates: [getLocalDateKey()],
       streak: { current: 1, longest: 1, lastDate: getLocalDateKey() },
       xp: 0,
       learningMinutes: 305,
@@ -101,32 +116,30 @@ export const useCodeverseStore = create<CodeverseState>()(
       weeklyActivity: DEFAULT_WEEKLY,
 
       syncStreakVisit: (todayDate) => {
-        const { streak } = get();
-        if (streak.lastDate === todayDate) return;
-        if (!streak.lastDate) {
-          set({ streak: { current: 1, longest: Math.max(1, streak.longest), lastDate: todayDate } });
-          return;
-        }
-        const diff = daysBetween(streak.lastDate, todayDate);
-        if (diff === 1) {
-          const next = streak.current + 1;
-          set({
-            streak: {
-              current: next,
-              longest: Math.max(streak.longest, next),
-              lastDate: todayDate,
-            },
-          });
-        } else if (diff > 1) {
-          set({
-            streak: {
-              current: 1,
-              longest: Math.max(streak.longest, 1),
-              lastDate: todayDate,
-            },
-          });
-        }
+        const state = get();
+        const baseDates = Array.from(
+          new Set([
+            ...(state.practiceDates ?? []),
+            ...(state.dailyHistory ?? []),
+            ...(state.streak?.lastDate ? [state.streak.lastDate] : []),
+          ])
+        ).sort();
+        const isLegacyStore = !Array.isArray(state.practiceDates);
+        const seeded =
+          baseDates.length > 0 ? baseDates : isLegacyStore ? [todayDate] : [];
+        const summary = computeStreakSummary(seeded, todayDate, state.streak?.longest ?? 0);
+        set({
+          practiceDates: seeded,
+          streak: {
+            current: summary.current,
+            longest: summary.longest,
+            lastDate: summary.practicedToday ? todayDate : state.streak?.lastDate ?? null,
+          },
+        });
       },
+
+      logPracticeActivity: (todayDate = getLocalDateKey()) =>
+        set((state) => recordPracticeForState(state, todayDate)),
 
       touchRecentProblem: (problemId) =>
         set((state) => ({
@@ -140,7 +153,9 @@ export const useCodeverseStore = create<CodeverseState>()(
         set((state) => {
           const cur = state.problemStatus[problemId];
           const nextStatus = cur === 'solved' ? 'solved' : 'attempted';
+          const practiceUpdate = recordPracticeForState(state, getLocalDateKey());
           return {
+            ...practiceUpdate,
             problemStatus: { ...state.problemStatus, [problemId]: nextStatus },
             recentProblemIds: [
               problemId,
@@ -155,8 +170,10 @@ export const useCodeverseStore = create<CodeverseState>()(
           const dailyAlreadyDone = state.dailyHistory.includes(todayDate);
           const bonusXp = isDailyToday && !dailyAlreadyDone ? 100 : 0;
           const baseXp = alreadySolved ? 0 : xpReward;
+          const practiceUpdate = recordPracticeForState(state, todayDate);
 
           return {
+            ...practiceUpdate,
             problemStatus: { ...state.problemStatus, [problemId]: 'solved' },
             xp: state.xp + baseXp + bonusXp,
             learningMinutes: state.learningMinutes + (alreadySolved ? 2 : 12),
@@ -198,7 +215,9 @@ export const useCodeverseStore = create<CodeverseState>()(
       addSubmission: (record) =>
         set((state) => {
           const prev = state.submissions[record.problemId] ?? [];
+          const practiceUpdate = recordPracticeForState(state, getLocalDateKey());
           return {
+            ...practiceUpdate,
             submissions: {
               ...state.submissions,
               [record.problemId]: [record, ...prev].slice(0, 20),
@@ -209,7 +228,9 @@ export const useCodeverseStore = create<CodeverseState>()(
       toggleLessonComplete: (lessonId, xpReward = 60) =>
         set((state) => {
           const exists = state.completedLessons.includes(lessonId);
+          const practiceUpdate = exists ? {} : recordPracticeForState(state, getLocalDateKey());
           return {
+            ...practiceUpdate,
             completedLessons: exists
               ? state.completedLessons.filter((id) => id !== lessonId)
               : [...state.completedLessons, lessonId],
@@ -224,7 +245,9 @@ export const useCodeverseStore = create<CodeverseState>()(
       recordMcqAnswer: (mcqId, selectedIndex, isCorrect) =>
         set((state) => {
           const alreadyAnswered = mcqId in state.completedMcqs;
+          const practiceUpdate = recordPracticeForState(state, getLocalDateKey());
           return {
+            ...practiceUpdate,
             completedMcqs: { ...state.completedMcqs, [mcqId]: selectedIndex },
             xp: !alreadyAnswered && isCorrect ? state.xp + 15 : state.xp,
           };
@@ -239,7 +262,8 @@ export const useCodeverseStore = create<CodeverseState>()(
           completedLessons: [],
           completedMcqs: {},
           dailyHistory: [],
-          streak: { current: 1, longest: 1, lastDate: getLocalDateKey() },
+          practiceDates: [],
+          streak: { current: 0, longest: 0, lastDate: null },
           xp: 0,
           learningMinutes: 0,
           recentProblemIds: [],

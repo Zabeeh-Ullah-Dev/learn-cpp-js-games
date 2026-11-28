@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { Code2, Flame, Menu, Search, Terminal, X } from 'lucide-react';
-import { useCodeverseStore } from '../../store/useCodeverseStore';
+import { Code2, Menu, Search, Terminal, X } from 'lucide-react';
+import { StreakCounter } from '../common/StreakCounter';
 
 interface NavbarProps {
   onOpenSearch: () => void;
@@ -18,7 +18,6 @@ const NAV_LINKS = [
 export const Navbar: React.FC<NavbarProps> = ({ onOpenSearch }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const navigate = useNavigate();
-  const streak = useCodeverseStore((s) => s.streak.current);
 
   return (
     <header className="sticky top-0 z-40 bg-[#090C10]/95 border-b border-[#1E2736]">
@@ -54,7 +53,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSearch }) => {
           ))}
         </nav>
 
-        {/* Zone 3: Search + Streak + Primary CTA */}
+        {/* Zone 3: Search + Visual Streak Counter + Primary CTA */}
         <div className="flex items-center gap-2.5 shrink-0">
           <button
             type="button"
@@ -70,14 +69,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSearch }) => {
             </kbd>
           </button>
 
-          <Link
-            to="/daily"
-            title="Current Daily Streak"
-            className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#0F141D] border border-[#1E2736] hover:border-[#33445E] text-xs font-mono text-amber-400 tabular-nums"
-          >
-            <Flame className="w-3.5 h-3.5" />
-            <span>{streak}d</span>
-          </Link>
+          <StreakCounter variant="header" />
 
           <button
             type="button"
