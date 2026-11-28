@@ -1,14 +1,33 @@
 import React, { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { ArrowUpRight, Bookmark, BookmarkCheck, Code2, Filter, Search, X } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Bookmark,
+  BookmarkCheck,
+  BookOpen,
+  CheckCircle2,
+  Code2,
+  Filter,
+  Flame,
+  Play,
+  Search,
+  X,
+} from 'lucide-react';
 import { DSA_PROBLEMS, DSA_TOPICS } from '../data/dsa';
+import { DSA_TOPIC_GUIDES, getDsaTopicGuide } from '../data/dsa/topicGuides';
 import type { Difficulty, DSATopicId } from '../types/codeverse';
 import { useCodeverseStore } from '../store/useCodeverseStore';
 import { DifficultyBadge, StatusIndicator } from '../components/common/DifficultyBadge';
 
 type StatusFilter = 'All' | 'Solved' | 'Unsolved' | 'Attempted' | 'Bookmarked';
+type DsaHubTab = 'curriculum' | 'problems';
 
 export const DsaPage: React.FC = () => {
+  const [searchParams] = useSearchParams();
+  const initialTab: DsaHubTab =
+    searchParams.get('tab') === 'problems' ? 'problems' : 'curriculum';
+  const [hubTab, setHubTab] = useState<DsaHubTab>(initialTab);
   const [search, setSearch] = useState('');
   const [topicFilter, setTopicFilter] = useState<DSATopicId | 'all'>('all');
   const [difficultyFilter, setDifficultyFilter] = useState<Difficulty | 'All'>('All');
@@ -17,6 +36,9 @@ export const DsaPage: React.FC = () => {
   const problemStatus = useCodeverseStore((s) => s.problemStatus);
   const bookmarkedProblems = useCodeverseStore((s) => s.bookmarkedProblems);
   const toggleBookmark = useCodeverseStore((s) => s.toggleBookmark);
+  const completedDsaTopics = useCodeverseStore((s) => s.completedDsaTopics) ?? [];
+  const recentDsaTopics = useCodeverseStore((s) => s.recentDsaTopics) ?? [];
+  const streak = useCodeverseStore((s) => s.streak);
 
   const stats = useMemo(() => {
     let solved = 0;
@@ -24,11 +46,18 @@ export const DsaPage: React.FC = () => {
     let easySolved = 0;
     let mediumSolved = 0;
     let hardSolved = 0;
+    let easyTotal = 0;
+    let mediumTotal = 0;
+    let hardTotal = 0;
     const perTopic: Record<string, { total: number; solved: number }> = {};
 
     for (const p of DSA_PROBLEMS) {
       if (!perTopic[p.topicId]) perTopic[p.topicId] = { total: 0, solved: 0 };
       perTopic[p.topicId].total += 1;
+      if (p.difficulty === 'Easy') easyTotal += 1;
+      else if (p.difficulty === 'Medium') mediumTotal += 1;
+      else hardTotal += 1;
+
       const st = problemStatus[p.id];
       if (st === 'solved') {
         solved += 1;
@@ -45,7 +74,19 @@ export const DsaPage: React.FC = () => {
     const successRate =
       attemptedOrSolved > 0 ? Math.round((solved / attemptedOrSolved) * 100) : 0;
 
-    return { solved, attempted, remaining, successRate, easySolved, mediumSolved, hardSolved, perTopic };
+    return {
+      solved,
+      attempted,
+      remaining,
+      successRate,
+      easySolved,
+      mediumSolved,
+      hardSolved,
+      easyTotal,
+      mediumTotal,
+      hardTotal,
+      perTopic,
+    };
   }, [problemStatus]);
 
   const filtered = useMemo(() => {
@@ -71,67 +112,257 @@ export const DsaPage: React.FC = () => {
   const hasActiveFilters =
     search !== '' || topicFilter !== 'all' || difficultyFilter !== 'All' || statusFilter !== 'All';
 
+  const topicProgressPct = Math.round(
+    (completedDsaTopics.length / Math.max(1, DSA_TOPIC_GUIDES.length)) * 100
+  );
+  const recommendedTopic =
+    DSA_TOPIC_GUIDES.find((g) => !completedDsaTopics.includes(g.id)) ?? DSA_TOPIC_GUIDES[0];
+  const recentTopicGuides = recentDsaTopics
+    .map((id) => getDsaTopicGuide(id))
+    .filter((g): g is NonNullable<typeof g> => Boolean(g))
+    .slice(0, 4);
+
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-      {/* Header & KPI Strip */}
+      {/* Header, DSA Dashboard KPI Strip & Hub Mode Switcher */}
       <div className="cv-surface rounded-xl p-6 space-y-5">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-[#3B82F6]">
               <Code2 className="w-3.5 h-3.5" />
-              <span>Data Structures &amp; Algorithms Bank</span>
+              <span>DSA Learning Dashboard · Curriculum · 200 Problem Bank</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold text-[#E6EDF3]">
-              200 Curated Algorithmic Problems
+              Data Structures &amp; Algorithms Studio
             </h1>
             <p className="text-sm text-slate-400">
-              14 structured topics with live JavaScript execution, C++ templates, progressive hints, and full dry-run walkthroughs.
+              14 interactive curriculum guides (A–N), real-time step-by-step algorithm visualizers, and 200 curated C++ &amp; JavaScript problems.
             </p>
           </div>
-          <div className="font-mono text-xs text-slate-400">
-            Showing{' '}
-            <span data-testid="dsa-filtered-count" className="text-[#E6EDF3] font-semibold tabular-nums">
-              {filtered.length}
-            </span>{' '}
-            of {DSA_PROBLEMS.length}
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <div
+              role="tablist"
+              aria-label="DSA section mode"
+              className="flex items-center gap-1 p-1 rounded-lg bg-[#0A0E15] border border-[#1E2736]"
+            >
+              <button
+                type="button"
+                role="tab"
+                data-testid="dsa-tab-curriculum"
+                aria-selected={hubTab === 'curriculum'}
+                onClick={() => setHubTab('curriculum')}
+                className={`px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                  hubTab === 'curriculum'
+                    ? 'bg-[#19253A] text-white border border-[#3B82F6]/45'
+                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                }`}
+              >
+                14 Topic Guides ({completedDsaTopics.length}/14)
+              </button>
+              <button
+                type="button"
+                role="tab"
+                data-testid="dsa-tab-problems"
+                aria-selected={hubTab === 'problems'}
+                onClick={() => setHubTab('problems')}
+                className={`px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                  hubTab === 'problems'
+                    ? 'bg-[#19253A] text-white border border-[#3B82F6]/45'
+                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                }`}
+              >
+                200 Problem Bank
+              </button>
+            </div>
+
+            <Link
+              to="/visualizer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs cv-btn-primary whitespace-nowrap"
+            >
+              <Play className="w-3.5 h-3.5" />
+              <span>Open Algorithm Visualizer</span>
+            </Link>
           </div>
         </div>
 
         {/* KPI Cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          <div className="cv-inset rounded-lg p-3.5">
+            <div className="text-[11px] font-mono uppercase text-slate-500">Topics Done</div>
+            <div className="font-mono text-xl font-bold text-cyan-400 tabular-nums mt-1">
+              {completedDsaTopics.length} / {DSA_TOPIC_GUIDES.length}
+            </div>
+          </div>
+          <div className="cv-inset rounded-lg p-3.5">
+            <div className="text-[11px] font-mono uppercase text-slate-500">Topic Progress</div>
+            <div className="font-mono text-xl font-bold text-blue-400 tabular-nums mt-1">
+              {topicProgressPct}%
+            </div>
+          </div>
           <div className="cv-inset rounded-lg p-3.5">
             <div className="text-[11px] font-mono uppercase text-slate-500">Total Problems</div>
-            <div data-testid="dsa-total-count" className="font-mono text-2xl font-bold text-[#E6EDF3] tabular-nums mt-1">
+            <div data-testid="dsa-total-count" className="font-mono text-xl font-bold text-[#E6EDF3] tabular-nums mt-1">
               {DSA_PROBLEMS.length}
             </div>
           </div>
           <div className="cv-inset rounded-lg p-3.5">
             <div className="text-[11px] font-mono uppercase text-slate-500">Solved</div>
-            <div className="font-mono text-2xl font-bold text-emerald-400 tabular-nums mt-1">
+            <div className="font-mono text-xl font-bold text-emerald-400 tabular-nums mt-1">
               {stats.solved}
             </div>
           </div>
           <div className="cv-inset rounded-lg p-3.5">
-            <div className="text-[11px] font-mono uppercase text-slate-500">Attempted</div>
-            <div className="font-mono text-2xl font-bold text-amber-400 tabular-nums mt-1">
-              {stats.attempted}
+            <div className="text-[11px] font-mono uppercase text-slate-500">Easy / Med / Hard</div>
+            <div className="font-mono text-sm font-bold tabular-nums mt-2 flex items-center gap-1.5">
+              <span className="text-emerald-400">{stats.easySolved}/{stats.easyTotal}</span>
+              <span className="text-slate-600">·</span>
+              <span className="text-amber-400">{stats.mediumSolved}/{stats.mediumTotal}</span>
+              <span className="text-slate-600">·</span>
+              <span className="text-rose-400">{stats.hardSolved}/{stats.hardTotal}</span>
             </div>
           </div>
           <div className="cv-inset rounded-lg p-3.5">
-            <div className="text-[11px] font-mono uppercase text-slate-500">Remaining</div>
-            <div className="font-mono text-2xl font-bold text-slate-300 tabular-nums mt-1">
-              {stats.remaining}
+            <div className="text-[11px] font-mono uppercase text-slate-500 flex items-center gap-1">
+              <Flame className="w-3 h-3 text-amber-400" /> Streak
             </div>
-          </div>
-          <div className="cv-inset rounded-lg p-3.5 col-span-2 sm:col-span-1">
-            <div className="text-[11px] font-mono uppercase text-slate-500">Success Rate</div>
-            <div className="font-mono text-2xl font-bold text-cyan-400 tabular-nums mt-1">
-              {stats.successRate}%
+            <div className="font-mono text-xl font-bold text-amber-400 tabular-nums mt-1">
+              {streak.current}d
             </div>
           </div>
         </div>
       </div>
 
+      {hubTab === 'curriculum' ? (
+        <div data-testid="dsa-curriculum-hub" className="space-y-6">
+          {/* Recommended Next Topic + Recently Studied Topics */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div className="lg:col-span-7 cv-surface rounded-xl p-5 flex flex-col justify-between gap-4">
+              <div className="space-y-1.5">
+                <span className="font-mono text-[11px] uppercase tracking-wider text-cyan-400">
+                  Recommended Next Topic
+                </span>
+                <h2 className="text-xl font-bold text-[#E6EDF3]">
+                  {recommendedTopic.categoryCode}. {recommendedTopic.title}
+                </h2>
+                <p className="text-xs sm:text-sm text-slate-400">{recommendedTopic.subtitle}</p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-[#1A2230]">
+                <Link
+                  to={`/dsa/topic/${recommendedTopic.id}`}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs cv-btn-primary"
+                >
+                  <BookOpen className="w-3.5 h-3.5" />
+                  <span>Open Full Guide &amp; Quiz</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+                <Link
+                  to={`/visualizer?algo=${recommendedTopic.visualizerPreset}`}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs cv-btn-secondary"
+                >
+                  <Play className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>{recommendedTopic.visualizerLabel}</span>
+                </Link>
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 cv-surface rounded-xl p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-[11px] uppercase tracking-wider text-slate-400">
+                  Recently Studied Topics
+                </span>
+                <span className="font-mono text-[11px] text-slate-500">
+                  {completedDsaTopics.length}/{DSA_TOPIC_GUIDES.length} Completed
+                </span>
+              </div>
+              {recentTopicGuides.length === 0 ? (
+                <p className="text-xs text-slate-500 py-4">
+                  Open any of the 14 structured DSA topic guides below to track your study history here.
+                </p>
+              ) : (
+                <div className="divide-y divide-[#17202E]">
+                  {recentTopicGuides.map((g) => (
+                    <Link
+                      key={g.id}
+                      to={`/dsa/topic/${g.id}`}
+                      className="py-2 flex items-center justify-between text-xs hover:text-cyan-300 transition-colors"
+                    >
+                      <span className="truncate font-medium">
+                        {g.categoryCode}. {g.title}
+                      </span>
+                      <ArrowRight className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* 14-Category Structured DSA Curriculum Grid (A through N) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {DSA_TOPIC_GUIDES.map((guide) => {
+              const done = completedDsaTopics.includes(guide.id);
+              const topicStat = stats.perTopic[guide.id] ?? { total: 0, solved: 0 };
+              return (
+                <div
+                  key={guide.id}
+                  className="cv-surface hover:border-[#324563] rounded-xl p-5 flex flex-col justify-between gap-4 transition-colors"
+                >
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between text-xs font-mono">
+                      <span className="text-cyan-400 font-semibold">
+                        Category {guide.categoryCode} · {guide.subtopics.length} Subtopics
+                      </span>
+                      {done && (
+                        <span className="inline-flex items-center gap-1 text-emerald-400">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Done
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="text-base font-bold text-[#E6EDF3]">{guide.title}</h3>
+                    <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
+                      {guide.subtopics.slice(0, 5).join(' · ')}
+                      {guide.subtopics.length > 5 ? ` · +${guide.subtopics.length - 5} more` : ''}
+                    </p>
+                  </div>
+
+                  <div className="space-y-3 pt-3 border-t border-[#1A2230]">
+                    <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
+                      <span>Problems Solved</span>
+                      <span className="tabular-nums text-slate-200">
+                        {topicStat.solved}/{topicStat.total}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Link
+                        to={`/dsa/topic/${guide.id}`}
+                        className="flex-1 text-center px-3 py-1.5 rounded-md text-xs cv-btn-primary"
+                      >
+                        Study Guide
+                      </Link>
+                      <Link
+                        to={`/visualizer?algo=${guide.visualizerPreset}`}
+                        className="px-3 py-1.5 rounded-md text-xs cv-btn-secondary inline-flex items-center gap-1"
+                      >
+                        <Play className="w-3 h-3 text-cyan-400" />
+                        <span>Visualize</span>
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="flex items-center justify-end font-mono text-xs text-slate-400">
+            Showing{' '}
+            <span data-testid="dsa-filtered-count" className="text-[#E6EDF3] font-semibold tabular-nums mx-1">
+              {filtered.length}
+            </span>{' '}
+            of {DSA_PROBLEMS.length}
+          </div>
       {/* Main Layout: 14-Topic Progress Sidebar + Filterable Problem Table */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Topic Filter & Progress Bars */}
@@ -351,6 +582,8 @@ export const DsaPage: React.FC = () => {
           </div>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 };

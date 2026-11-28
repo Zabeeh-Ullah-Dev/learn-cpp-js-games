@@ -16,6 +16,8 @@ export interface CodeverseState {
   savedCode: Record<string, { cpp?: string; javascript?: string }>;
   submissions: Record<string, SubmissionRecord[]>;
   completedLessons: string[];
+  completedDsaTopics: string[];
+  recentDsaTopics: string[];
   completedMcqs: Record<string, number>;
   dailyHistory: string[];
   practiceDates: string[];
@@ -36,6 +38,8 @@ export interface CodeverseState {
   saveEditorCode: (problemId: string, language: CodeLanguage, code: string) => void;
   addSubmission: (record: SubmissionRecord) => void;
   toggleLessonComplete: (lessonId: string, xpReward?: number) => void;
+  toggleDsaTopicComplete: (topicId: string, xpReward?: number) => void;
+  touchDsaTopic: (topicId: string) => void;
   recordMcqAnswer: (mcqId: string, selectedIndex: number, isCorrect: boolean) => void;
   touchRecentProblem: (problemId: string) => void;
   logPracticeActivity: (todayDate?: string) => void;
@@ -106,6 +110,8 @@ export const useCodeverseStore = create<CodeverseState>()(
       savedCode: {},
       submissions: {},
       completedLessons: [],
+      completedDsaTopics: [],
+      recentDsaTopics: [],
       completedMcqs: {},
       dailyHistory: [],
       practiceDates: [getLocalDateKey()],
@@ -242,6 +248,36 @@ export const useCodeverseStore = create<CodeverseState>()(
           };
         }),
 
+      toggleDsaTopicComplete: (topicId, xpReward = 80) =>
+        set((state) => {
+          const current = state.completedDsaTopics ?? [];
+          const exists = current.includes(topicId);
+          const practiceUpdate = exists ? {} : recordPracticeForState(state, getLocalDateKey());
+          return {
+            ...practiceUpdate,
+            completedDsaTopics: exists
+              ? current.filter((id) => id !== topicId)
+              : [...current, topicId],
+            recentDsaTopics: [
+              topicId,
+              ...(state.recentDsaTopics ?? []).filter((id) => id !== topicId),
+            ].slice(0, 8),
+            xp: exists ? Math.max(0, state.xp - xpReward) : state.xp + xpReward,
+            learningMinutes: exists ? state.learningMinutes : state.learningMinutes + 20,
+            weeklyActivity: exists
+              ? state.weeklyActivity
+              : bumpTodayWeekly(state.weeklyActivity, { lessons: 1, minutes: 20 }),
+          };
+        }),
+
+      touchDsaTopic: (topicId) =>
+        set((state) => ({
+          recentDsaTopics: [
+            topicId,
+            ...(state.recentDsaTopics ?? []).filter((id) => id !== topicId),
+          ].slice(0, 8),
+        })),
+
       recordMcqAnswer: (mcqId, selectedIndex, isCorrect) =>
         set((state) => {
           const alreadyAnswered = mcqId in state.completedMcqs;
@@ -260,6 +296,8 @@ export const useCodeverseStore = create<CodeverseState>()(
           savedCode: {},
           submissions: {},
           completedLessons: [],
+          completedDsaTopics: [],
+          recentDsaTopics: [],
           completedMcqs: {},
           dailyHistory: [],
           practiceDates: [],

@@ -11,8 +11,9 @@ const NAV_LINKS = [
   { to: '/', label: 'Home', end: true },
   { to: '/learn', label: 'Learn', end: false },
   { to: '/dsa', label: 'DSA 200', end: false },
-  { to: '/daily', label: 'Daily', end: false },
+  { to: '/visualizer', label: 'Visualizer', end: false },
   { to: '/dashboard', label: 'Dashboard', end: false },
+  { to: '/profile', label: 'Profile', end: false },
 ] as const;
 
 export const Navbar: React.FC<NavbarProps> = ({ onOpenSearch }) => {

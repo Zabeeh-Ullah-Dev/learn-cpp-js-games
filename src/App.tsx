@@ -9,6 +9,8 @@ import { LearnPage } from './pages/LearnPage';
 import { FundamentalsPage } from './pages/FundamentalsPage';
 import { OopPage } from './pages/OopPage';
 import { DsaPage } from './pages/DsaPage';
+import { DsaTopicPage } from './pages/DsaTopicPage';
+import { VisualizerPage } from './pages/VisualizerPage';
 import { ProblemWorkspacePage } from './pages/ProblemWorkspacePage';
 import { DailyChallengePage } from './pages/DailyChallengePage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -48,16 +50,18 @@ const AppShell: React.FC = () => {
     <div className="relative min-h-screen flex flex-col cv-canvas text-[#E6EDF3]">
       {!isWorkspaceRoute && <CodeVerseBackground3D />}
 
-      <div className="relative z-10 min-h-screen flex flex-col">
+      <div className="relative z-10 min-h-screen w-full min-w-0 flex flex-col">
         <Navbar onOpenSearch={() => setSearchOpen(true)} />
 
-        <main className="flex-1 flex flex-col">
+        <main className="flex-1 w-full min-w-0 flex flex-col">
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/learn" element={<LearnPage />} />
             <Route path="/fundamentals" element={<FundamentalsPage />} />
             <Route path="/oop" element={<OopPage />} />
             <Route path="/dsa" element={<DsaPage />} />
+            <Route path="/dsa/topic/:topicId" element={<DsaTopicPage />} />
+            <Route path="/visualizer" element={<VisualizerPage />} />
             <Route path="/problem/:id" element={<ProblemWorkspacePage />} />
             <Route path="/daily" element={<DailyChallengePage />} />
             <Route path="/dashboard" element={<DashboardPage />} />

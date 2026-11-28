@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ExternalLink, Github, Globe, Linkedin, Mail, RotateCcw, ShieldCheck } from 'lucide-react';
 import { CREATOR_INFO, CREATOR_SOCIAL_LINKS } from '../data/creator';
 import { useCodeverseStore } from '../store/useCodeverseStore';
+import { AchievementBadges } from '../components/profile/AchievementBadges';
 
 const ICONS = {
   github: Github,
@@ -65,6 +66,9 @@ export const ProfilePage: React.FC = () => {
           })}
         </div>
       </section>
+
+      {/* Dynamic Language Achievement Badges (Framer Motion) */}
+      <AchievementBadges />
 
       {/* Local Workspace Data & Reset */}
       <section className="cv-surface rounded-xl p-6 space-y-5">
