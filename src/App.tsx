@@ -1,11 +1,9 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Navbar } from './components/layout/Navbar';
 import { Footer } from './components/layout/Footer';
 import { GlobalSearchModal } from './components/layout/GlobalSearchModal';
 import { HomePage } from './pages/HomePage';
-
-const CodeVerseBackground3D = lazy(() => import('./components/3d/CodeVerseBackground3D'));
 import { LearnPage } from './pages/LearnPage';
 import { FundamentalsPage } from './pages/FundamentalsPage';
 import { OopPage } from './pages/OopPage';
@@ -48,11 +46,17 @@ const AppShell: React.FC = () => {
   }, []);
 
   return (
-    <div className="relative min-h-screen flex flex-col cv-canvas text-[#E6EDF3]">
+    <div className="relative min-h-screen flex flex-col cv-canvas text-[#F1F5F9]">
+      {/* Subtle architectural top grid vignette (calm, zero distracting 3D objects) */}
       {!isWorkspaceRoute && (
-        <Suspense fallback={<div aria-hidden="true" className="fixed inset-0 z-0 bg-[#090C10]" />}>
-          <CodeVerseBackground3D />
-        </Suspense>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0 z-0 cv-dot-grid opacity-55"
+          style={{
+            maskImage: 'radial-gradient(ellipse 85% 60% at 50% 0%, black 15%, transparent 78%)',
+            WebkitMaskImage: 'radial-gradient(ellipse 85% 60% at 50% 0%, black 15%, transparent 78%)',
+          }}
+        />
       )}
 
       <div className="relative z-10 min-h-screen w-full min-w-0 flex flex-col">

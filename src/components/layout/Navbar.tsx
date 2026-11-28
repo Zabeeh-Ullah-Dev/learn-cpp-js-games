@@ -21,20 +21,20 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSearch }) => {
   const navigate = useNavigate();
 
   return (
-    <header className="sticky top-0 z-40 bg-[#090C10]/95 border-b border-[#1E2736]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-        {/* Zone 1: Brand */}
+    <header className="sticky top-0 z-40 bg-[#06090F]/80 backdrop-blur-xl border-b border-white/[0.07]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-6">
+        {/* Zone 1: Brand Wordmark */}
         <Link
           to="/"
-          className="flex items-center gap-2.5 text-[#E6EDF3] hover:opacity-95 transition-opacity shrink-0"
+          className="group flex items-center gap-2.5 text-slate-100 hover:text-white transition-colors shrink-0 whitespace-nowrap"
         >
-          <div className="w-8 h-8 rounded-lg bg-[#121A28] border border-[#2A3954] flex items-center justify-center">
-            <Code2 className="w-4 h-4 text-[#3B82F6]" />
+          <div className="w-8 h-8 rounded-lg bg-gradient-to-b from-[#172236] to-[#0D1422] border border-white/[0.11] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] flex items-center justify-center group-hover:border-sky-400/40 transition-colors">
+            <Code2 className="w-4 h-4 text-sky-400" />
           </div>
-          <span className="font-display font-bold text-base tracking-tight">CodeVerse</span>
+          <span className="font-display font-bold text-[15px] tracking-tight">CodeVerse</span>
         </Link>
 
-        {/* Zone 2: Primary Navigation (5 concise links, single line) */}
+        {/* Zone 2: Clean Single-Line Navigation Links */}
         <nav aria-label="Primary Navigation" className="hidden md:flex items-center gap-1">
           {NAV_LINKS.map((item) => (
             <NavLink
@@ -42,30 +42,40 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSearch }) => {
               to={item.to}
               end={item.end}
               className={({ isActive }) =>
-                `px-3.5 py-2 rounded-md text-sm font-medium whitespace-nowrap transition-colors ${
+                `relative px-3.5 py-2 rounded-md text-[13.5px] font-medium whitespace-nowrap shrink-0 transition-colors ${
                   isActive
-                    ? 'text-[#E6EDF3] bg-[#141B27]'
-                    : 'text-slate-400 hover:text-[#E6EDF3] hover:bg-[#101621]'
+                    ? 'text-white'
+                    : 'text-slate-400 hover:text-slate-100'
                 }`
               }
             >
-              {item.label}
+              {({ isActive }) => (
+                <>
+                  <span>{item.label}</span>
+                  {isActive && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-x-3 -bottom-[13px] h-[2px] rounded-full bg-gradient-to-r from-blue-400 via-cyan-400 to-blue-400"
+                    />
+                  )}
+                </>
+              )}
             </NavLink>
           ))}
         </nav>
 
-        {/* Zone 3: Search + Visual Streak Counter + Primary CTA */}
+        {/* Zone 3: Command Search + Streak + Primary CTA */}
         <div className="flex items-center gap-2.5 shrink-0">
           <button
             type="button"
             onClick={onOpenSearch}
             data-testid="global-search-trigger"
-            className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-[#0F141D] border border-[#1E2736] hover:border-[#33445E] text-xs text-slate-400 hover:text-slate-200 transition-colors cursor-pointer"
+            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/[0.03] border border-white/[0.08] hover:border-white/[0.18] hover:bg-white/[0.05] text-xs text-slate-400 hover:text-slate-200 transition-colors cursor-pointer whitespace-nowrap"
             aria-label="Open global search"
           >
-            <Search className="w-3.5 h-3.5" />
+            <Search className="w-3.5 h-3.5 text-slate-400" />
             <span className="hidden sm:inline">Search</span>
-            <kbd className="hidden lg:inline-block font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#161E2C] text-slate-400 border border-[#253147]">
+            <kbd className="hidden lg:inline-block font-mono text-[10px] px-1.5 py-0.5 rounded bg-white/[0.05] text-slate-400 border border-white/[0.08]">
               ⌘K
             </kbd>
           </button>
@@ -75,7 +85,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSearch }) => {
           <button
             type="button"
             onClick={() => navigate('/problem/two-sum')}
-            className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs cv-btn-primary cursor-pointer whitespace-nowrap"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs cv-btn-primary cursor-pointer whitespace-nowrap shrink-0"
           >
             <Terminal className="w-3.5 h-3.5" />
             <span>Start Coding</span>
@@ -84,7 +94,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSearch }) => {
           <button
             type="button"
             onClick={() => setMobileOpen((v) => !v)}
-            className="md:hidden p-2 rounded-md bg-[#0F141D] border border-[#1E2736] text-slate-300 cursor-pointer"
+            className="md:hidden p-2 rounded-lg bg-white/[0.04] border border-white/[0.09] text-slate-300 hover:text-white cursor-pointer"
             aria-label="Toggle navigation menu"
           >
             {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
@@ -94,7 +104,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSearch }) => {
 
       {/* Mobile Navigation Drawer */}
       {mobileOpen && (
-        <div className="md:hidden border-t border-[#1E2736] bg-[#0B0F16] px-4 py-3 space-y-1">
+        <div className="md:hidden border-t border-white/[0.07] bg-[#080C14]/98 backdrop-blur-xl px-4 py-3 space-y-1">
           {NAV_LINKS.map((item) => (
             <NavLink
               key={item.to}
@@ -102,26 +112,28 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSearch }) => {
               end={item.end}
               onClick={() => setMobileOpen(false)}
               className={({ isActive }) =>
-                `block px-3 py-2.5 rounded-md text-sm font-medium ${
-                  isActive ? 'bg-[#141B27] text-[#E6EDF3]' : 'text-slate-400 hover:text-slate-200'
+                `block px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                  isActive
+                    ? 'bg-white/[0.07] text-white'
+                    : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.03]'
                 }`
               }
             >
               {item.label}
             </NavLink>
           ))}
-          <div className="pt-2 border-t border-[#1E2736] flex items-center gap-2">
+          <div className="pt-2.5 mt-1 border-t border-white/[0.07] flex items-center gap-2">
             <Link
               to="/profile"
               onClick={() => setMobileOpen(false)}
-              className="flex-1 text-center py-2 rounded-md text-xs cv-btn-secondary"
+              className="flex-1 text-center py-2 rounded-lg text-xs cv-btn-secondary"
             >
               Creator Profile
             </Link>
             <Link
               to="/problem/two-sum"
               onClick={() => setMobileOpen(false)}
-              className="flex-1 text-center py-2 rounded-md text-xs cv-btn-primary"
+              className="flex-1 text-center py-2 rounded-lg text-xs cv-btn-primary"
             >
               Start Coding
             </Link>

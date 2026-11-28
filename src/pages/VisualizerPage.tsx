@@ -49,7 +49,6 @@ import {
 } from '../dsa/advancedVisualizers';
 import { VisualizerStage, type VisualizerAlgoId } from '../components/dsa/VisualizerStage';
 import { useCodeverseStore } from '../store/useCodeverseStore';
-import { detectWebGLCapabilities } from '../utils/webgl';
 
 const Visualizer3DStage = lazy(() => import('../components/dsa/Visualizer3DStage'));
 
@@ -104,9 +103,7 @@ export const VisualizerPage: React.FC = () => {
     : 'bubble';
 
   const [algoId, setAlgoId] = useState<VisualizerAlgoId>(validInitial);
-  const [viewMode, setViewMode] = useState<'3d' | '2d'>(() =>
-    detectWebGLCapabilities().supported ? '3d' : '2d'
-  );
+  const [viewMode, setViewMode] = useState<'2d' | '3d'>('2d');
   const [language, setLanguage] = useState<'cpp' | 'javascript'>('javascript');
   const [editorMode, setEditorMode] = useState<'trace' | 'sandbox'>('trace');
   const [stepIdx, setStepIdx] = useState(0);
@@ -324,36 +321,36 @@ export const VisualizerPage: React.FC = () => {
       <section className="cv-surface rounded-xl p-5 sm:p-6 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div className="space-y-1.5">
-            <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-cyan-400">
+            <div className="flex items-center gap-2 text-xs font-medium text-sky-400">
               <Code2 className="w-3.5 h-3.5" />
-              <span>Interactive Algorithm Visualization &amp; Dry-Run Studio</span>
+              <span>Algorithm Visualization &amp; Code Execution Studio</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-[#E6EDF3]">
+            <h1 className="text-2xl sm:text-3xl font-bold text-white">
               {currentEntry.meta.title}
             </h1>
             <p className="text-sm text-slate-400 max-w-3xl">{currentEntry.meta.summary}</p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <div className="px-3 py-1.5 rounded-md bg-[#0C121C] border border-[#1E2A3D] font-mono text-xs text-slate-300">
-              Avg: <span className="text-cyan-400">{currentEntry.meta.timeAvg}</span> · Space:{' '}
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <div className="px-3 py-1.5 rounded-lg cv-inset font-mono text-xs text-slate-300">
+              Avg: <span className="text-sky-400">{currentEntry.meta.timeAvg}</span> · Space:{' '}
               <span className="text-amber-300">{currentEntry.meta.space}</span>
             </div>
             <Link
               to={`/dsa/topic/${currentEntry.topicSlug}`}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md text-xs cv-btn-secondary"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs cv-btn-secondary"
             >
-              <BookOpen className="w-3.5 h-3.5 text-cyan-400" />
+              <BookOpen className="w-3.5 h-3.5 text-sky-400" />
               <span>Read Topic Guide</span>
             </Link>
           </div>
         </div>
 
         {/* Grouped Algorithm Buttons */}
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 pt-2 border-t border-[#1A2230]">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5 pt-3 border-t border-white/[0.07]">
           {groups.map((grp) => (
-            <div key={grp} className="space-y-1.5">
-              <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500">
+            <div key={grp} className="space-y-2">
+              <div className="text-[11px] font-medium text-slate-500">
                 {grp}
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -365,10 +362,10 @@ export const VisualizerPage: React.FC = () => {
                       type="button"
                       data-testid={`algo-btn-${item.id}`}
                       onClick={() => selectAlgorithm(item.id)}
-                      className={`px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
                         active
-                          ? 'bg-[#1D2B44] text-white border border-[#3B82F6]/60'
-                          : 'bg-[#0C121C] text-slate-400 border border-[#1B2536] hover:text-slate-200 hover:border-[#2C3E5A]'
+                          ? 'bg-sky-500/18 text-white border border-sky-400/50 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                          : 'bg-white/[0.025] text-slate-400 border border-white/[0.07] hover:text-slate-100 hover:bg-white/[0.05] hover:border-white/[0.14]'
                       }`}
                     >
                       {item.label}
@@ -424,10 +421,10 @@ export const VisualizerPage: React.FC = () => {
           </div>
 
           {editorMode === 'trace' ? (
-            <div className="p-4 bg-[#0A0E15] font-mono text-xs sm:text-[13px] space-y-1 overflow-x-auto min-h-[300px]">
-              <div className="text-[11px] text-slate-500 pb-2 mb-2 border-b border-[#182130] flex items-center justify-between">
+            <div className="p-4 bg-[#070B13] font-mono text-xs sm:text-[13px] space-y-1 overflow-x-auto min-h-[300px]">
+              <div className="text-[11px] text-slate-500 pb-2 mb-2 border-b border-white/[0.06] flex items-center justify-between">
                 <span>Synchronized Execution Line Tracer</span>
-                <span className="text-cyan-400">Line {activeLine + 1}</span>
+                <span className="text-sky-400">Line {activeLine + 1}</span>
               </div>
               {traceCodeLines.map((line, idx) => {
                 const isActive = idx === activeLine;
@@ -435,10 +432,10 @@ export const VisualizerPage: React.FC = () => {
                   <div
                     key={idx}
                     data-active-line={isActive ? 'true' : 'false'}
-                    className={`flex items-center gap-3 px-2.5 py-1.5 rounded transition-colors ${
+                    className={`flex items-center gap-3 px-2.5 py-1.5 rounded-md transition-colors ${
                       isActive
-                        ? 'bg-[#1C2D4A] text-white ring-1 ring-[#3B82F6]/60'
-                        : 'text-slate-400'
+                        ? 'bg-sky-500/[0.14] text-white border-y border-sky-400/25'
+                        : 'text-slate-400 border-y border-transparent'
                     }`}
                   >
                     <span className="w-5 text-right text-[11px] text-slate-600 select-none tabular-nums">
@@ -692,41 +689,41 @@ export const VisualizerPage: React.FC = () => {
                 </select>
               </div>
             )}
-            {/* 3D Interactive vs 2D Schematic View Switcher */}
+            {/* Interactive 2D Default vs Optional 3D View Switcher */}
             <div
               role="tablist"
               aria-label="Visualization rendering mode"
-              className="flex items-center gap-1 p-0.5 rounded-md bg-[#090D14] border border-[#1E2A3D] ml-auto shrink-0"
+              className="flex items-center gap-1 p-0.5 rounded-lg bg-white/[0.03] border border-white/[0.08] ml-auto shrink-0"
             >
-              <button
-                type="button"
-                role="tab"
-                data-testid="visualizer-mode-3d"
-                aria-selected={viewMode === '3d'}
-                onClick={() => setViewMode('3d')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-mono cursor-pointer transition-colors whitespace-nowrap ${
-                  viewMode === '3d'
-                    ? 'bg-[#182740] text-cyan-300 border border-[#38BDF8]/45 font-semibold'
-                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
-                }`}
-              >
-                <Box className="w-3.5 h-3.5" />
-                <span>3D Stage</span>
-              </button>
               <button
                 type="button"
                 role="tab"
                 data-testid="visualizer-mode-2d"
                 aria-selected={viewMode === '2d'}
                 onClick={() => setViewMode('2d')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-mono cursor-pointer transition-colors whitespace-nowrap ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
                   viewMode === '2d'
-                    ? 'bg-[#182740] text-cyan-300 border border-[#38BDF8]/45 font-semibold'
-                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                    ? 'bg-white/[0.1] text-white font-semibold'
+                    : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                <Layers className="w-3.5 h-3.5" />
-                <span>2D View</span>
+                <Layers className="w-3.5 h-3.5 text-sky-400" />
+                <span>Interactive</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                data-testid="visualizer-mode-3d"
+                aria-selected={viewMode === '3d'}
+                onClick={() => setViewMode('3d')}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                  viewMode === '3d'
+                    ? 'bg-white/[0.1] text-white font-semibold'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Box className="w-3.5 h-3.5 text-slate-400" />
+                <span>3D View</span>
               </button>
             </div>
           </div>

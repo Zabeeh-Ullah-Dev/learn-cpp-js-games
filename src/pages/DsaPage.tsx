@@ -128,15 +128,15 @@ export const DsaPage: React.FC = () => {
       <div className="cv-surface rounded-xl p-6 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
           <div className="space-y-1.5">
-            <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-[#3B82F6]">
+            <div className="flex items-center gap-2 text-xs font-medium text-sky-400">
               <Code2 className="w-3.5 h-3.5" />
               <span>DSA Learning Dashboard · Curriculum · 200 Problem Bank</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-[#E6EDF3]">
+            <h1 className="text-2xl sm:text-3xl font-bold text-white">
               Data Structures &amp; Algorithms Studio
             </h1>
             <p className="text-sm text-slate-400">
-              14 interactive curriculum guides (A–N), real-time step-by-step algorithm visualizers, and 200 curated C++ &amp; JavaScript problems.
+              14 interactive curriculum guides (A–N), step-by-step algorithm visualizers, and 200 curated C++ &amp; JavaScript problems.
             </p>
           </div>
 
@@ -144,7 +144,7 @@ export const DsaPage: React.FC = () => {
             <div
               role="tablist"
               aria-label="DSA section mode"
-              className="flex items-center gap-1 p-1 rounded-lg bg-[#0A0E15] border border-[#1E2736]"
+              className="flex items-center gap-1 p-1 rounded-lg bg-white/[0.03] border border-white/[0.08]"
             >
               <button
                 type="button"
@@ -154,8 +154,8 @@ export const DsaPage: React.FC = () => {
                 onClick={() => setHubTab('curriculum')}
                 className={`px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
                   hubTab === 'curriculum'
-                    ? 'bg-[#19253A] text-white border border-[#3B82F6]/45'
-                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                    ? 'bg-white/[0.1] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                    : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
                 14 Topic Guides ({completedDsaTopics.length}/14)
@@ -168,8 +168,8 @@ export const DsaPage: React.FC = () => {
                 onClick={() => setHubTab('problems')}
                 className={`px-3 py-1.5 rounded-md text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
                   hubTab === 'problems'
-                    ? 'bg-[#19253A] text-white border border-[#3B82F6]/45'
-                    : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                    ? 'bg-white/[0.1] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+                    : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
                 200 Problem Bank
@@ -178,10 +178,10 @@ export const DsaPage: React.FC = () => {
 
             <Link
               to="/visualizer"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md text-xs cv-btn-primary whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs cv-btn-primary whitespace-nowrap"
             >
               <Play className="w-3.5 h-3.5" />
-              <span>Open Algorithm Visualizer</span>
+              <span>Algorithm Visualizer</span>
             </Link>
           </div>
         </div>
@@ -189,31 +189,31 @@ export const DsaPage: React.FC = () => {
         {/* KPI Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           <div className="cv-inset rounded-lg p-3.5">
-            <div className="text-[11px] font-mono uppercase text-slate-500">Topics Done</div>
-            <div className="font-mono text-xl font-bold text-cyan-400 tabular-nums mt-1">
+            <div className="text-[11px] font-medium text-slate-500">Topics Done</div>
+            <div className="font-mono text-xl font-bold text-sky-400 tabular-nums mt-1">
               {completedDsaTopics.length} / {DSA_TOPIC_GUIDES.length}
             </div>
           </div>
           <div className="cv-inset rounded-lg p-3.5">
-            <div className="text-[11px] font-mono uppercase text-slate-500">Topic Progress</div>
+            <div className="text-[11px] font-medium text-slate-500">Topic Progress</div>
             <div className="font-mono text-xl font-bold text-blue-400 tabular-nums mt-1">
               {topicProgressPct}%
             </div>
           </div>
           <div className="cv-inset rounded-lg p-3.5">
-            <div className="text-[11px] font-mono uppercase text-slate-500">Total Problems</div>
-            <div data-testid="dsa-total-count" className="font-mono text-xl font-bold text-[#E6EDF3] tabular-nums mt-1">
+            <div className="text-[11px] font-medium text-slate-500">Total Problems</div>
+            <div data-testid="dsa-total-count" className="font-mono text-xl font-bold text-white tabular-nums mt-1">
               {DSA_PROBLEMS.length}
             </div>
           </div>
           <div className="cv-inset rounded-lg p-3.5">
-            <div className="text-[11px] font-mono uppercase text-slate-500">Solved</div>
+            <div className="text-[11px] font-medium text-slate-500">Solved</div>
             <div className="font-mono text-xl font-bold text-emerald-400 tabular-nums mt-1">
               {stats.solved}
             </div>
           </div>
           <div className="cv-inset rounded-lg p-3.5">
-            <div className="text-[11px] font-mono uppercase text-slate-500">Easy / Med / Hard</div>
+            <div className="text-[11px] font-medium text-slate-500">Easy / Med / Hard</div>
             <div className="font-mono text-sm font-bold tabular-nums mt-2 flex items-center gap-1.5">
               <span className="text-emerald-400">{stats.easySolved}/{stats.easyTotal}</span>
               <span className="text-slate-600">·</span>

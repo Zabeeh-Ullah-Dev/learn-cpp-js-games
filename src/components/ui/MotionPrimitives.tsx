@@ -11,13 +11,13 @@ interface ScrollRevealProps {
 
 /**
  * Restrained scroll-triggered reveal using compositor-only transform + opacity.
- * Automatically respects prefers-reduced-motion and renders immediately on screen.
+ * Automatically respects prefers-reduced-motion and settles crisply.
  */
 export const ScrollReveal: React.FC<ScrollRevealProps> = ({
   children,
   className = '',
   delay = 0,
-  yOffset = 18,
+  yOffset = 14,
 }) => {
   const prefersReduced = useReducedMotion();
 
@@ -29,9 +29,9 @@ export const ScrollReveal: React.FC<ScrollRevealProps> = ({
     <motion.div
       initial={{ opacity: 0, y: yOffset }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.12 }}
+      viewport={{ once: true, amount: 0.1 }}
       transition={{
-        duration: 0.48,
+        duration: 0.42,
         delay,
         ease: [0.16, 1, 0.3, 1],
       }}
@@ -49,18 +49,19 @@ interface TiltCardProps {
 }
 
 /**
- * Interactive subtle 3D perspective card with pointer-tracking cyan/blue specular edge sheen.
- * Disabled gracefully under prefers-reduced-motion or coarse touch pointers.
+ * Linear / Raycast-inspired interactive spotlight card.
+ * Tracks pointer position for a delicate radial edge & surface sheen with a
+ * clean 2px elevation lift — no exaggerated 3D wobble.
  */
 export const TiltCard: React.FC<TiltCardProps> = ({
   children,
   className = '',
-  maxDeg = 4.5,
+  maxDeg = 1.2,
 }) => {
   const cardRef = useRef<HTMLDivElement>(null);
   const prefersReduced = useReducedMotion();
   const [hovered, setHovered] = useState(false);
-  const [tilt, setTilt] = useState<CardTiltTransform>({
+  const [spot, setSpot] = useState<CardTiltTransform>({
     rotateX: 0,
     rotateY: 0,
     glowX: 50,
@@ -72,13 +73,13 @@ export const TiltCard: React.FC<TiltCardProps> = ({
     const el = cardRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    setTilt(computeCardTilt(e.clientX, e.clientY, rect, maxDeg));
+    setSpot(computeCardTilt(e.clientX, e.clientY, rect, maxDeg));
     setHovered(true);
   };
 
   const handlePointerLeave = () => {
     setHovered(false);
-    setTilt({ rotateX: 0, rotateY: 0, glowX: 50, glowY: 50 });
+    setSpot({ rotateX: 0, rotateY: 0, glowX: 50, glowY: 50 });
   };
 
   return (
@@ -86,31 +87,24 @@ export const TiltCard: React.FC<TiltCardProps> = ({
       ref={cardRef}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      style={{
-        perspective: '1000px',
-      }}
       className={className}
     >
       <div
         style={{
           transform:
-            hovered && !prefersReduced
-              ? `rotateX(${tilt.rotateX}deg) rotateY(${tilt.rotateY}deg) translateZ(0)`
-              : 'rotateX(0deg) rotateY(0deg) translateZ(0)',
-          transition: hovered
-            ? 'transform 110ms cubic-bezier(0.16, 1, 0.3, 1)'
-            : 'transform 260ms cubic-bezier(0.16, 1, 0.3, 1)',
+            hovered && !prefersReduced ? 'translateY(-2px)' : 'translateY(0px)',
+          transition: 'transform 180ms cubic-bezier(0.16, 1, 0.3, 1)',
         }}
-        className="relative h-full rounded-xl overflow-hidden will-change-transform"
+        className="relative h-full rounded-xl overflow-hidden"
       >
-        {/* Subtle cyan/blue hover sheen overlay */}
+        {/* Delicate cursor-tracking radial spotlight sheen */}
         {!prefersReduced && (
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 z-10 transition-opacity duration-200"
             style={{
               opacity: hovered ? 1 : 0,
-              background: `radial-gradient(320px circle at ${tilt.glowX}% ${tilt.glowY}%, rgba(56, 189, 248, 0.12), transparent 65%)`,
+              background: `radial-gradient(280px circle at ${spot.glowX}% ${spot.glowY}%, rgba(56, 189, 248, 0.09), transparent 68%)`,
             }}
           />
         )}
@@ -127,12 +121,12 @@ interface ParallaxLayerProps {
 }
 
 /**
- * Subtle scroll-linked parallax wrapper for the Hero 3D showcase.
+ * Subtle scroll-linked vertical parallax wrapper.
  */
 export const ParallaxLayer: React.FC<ParallaxLayerProps> = ({
   children,
   className = '',
-  offset = 24,
+  offset = 12,
 }) => {
   const ref = useRef<HTMLDivElement>(null);
   const prefersReduced = useReducedMotion();

@@ -10,16 +10,18 @@
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #090C10;
-    color: #E6EDF3;
+    background-color: #06090F;
+    color: #F1F5F9;
     scroll-behavior: smooth;
     color-scheme: dark;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   h1, h2, h3, h4 {
     font-family: var(--font-display);
     text-wrap: balance;
-    letter-spacing: -0.025em;
+    letter-spacing: -0.028em;
   }
 
   code, pre {
@@ -31,103 +33,146 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Clean Dark Base — 2D CSS Grid replaced by interactive 3D R3F background */
+/* Linear / Vercel / Raycast Atmospheric Dark Canvas */
 .cv-canvas {
-  background-color: #090C10;
+  background-color: #06090F;
+  background-image:
+    radial-gradient(ellipse 75% 42% at 50% -10%, rgba(56, 189, 248, 0.11), rgba(37, 99, 235, 0.05) 48%, transparent 75%),
+    radial-gradient(ellipse 45% 30% at 85% 12%, rgba(59, 130, 246, 0.06), transparent 65%);
+  background-attachment: fixed;
 }
 
-/* Premium Dark Glassmorphic Surface — High-Contrast Semi-Opaque Gradient (Zero backdrop-blur over WebGL) */
+/* Subtle Architectural Dot Grid Layer for Hero & Stage Backdrops */
+.cv-dot-grid {
+  background-image: radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Refined Dark Glassmorphic Surface — Crisp Hairline Borders & Top Specular Edge */
 .cv-surface {
-  background: linear-gradient(165deg, rgba(19, 27, 41, 0.9) 0%, rgba(13, 18, 28, 0.88) 100%);
-  border: 1px solid rgba(56, 189, 248, 0.14);
+  background: linear-gradient(
+    180deg,
+    rgba(16, 22, 34, 0.78) 0%,
+    rgba(11, 15, 24, 0.86) 100%
+  );
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.075);
   box-shadow:
-    inset 0 1px 0 rgba(148, 197, 255, 0.08),
-    0 14px 36px -18px rgba(0, 0, 0, 0.82);
+    inset 0 1px 0 rgba(255, 255, 255, 0.065),
+    0 18px 40px -24px rgba(0, 0, 0, 0.85);
 }
 
 .cv-surface-elevated {
-  background: linear-gradient(165deg, rgba(22, 31, 47, 0.95) 0%, rgba(15, 21, 33, 0.94) 100%);
-  border: 1px solid rgba(59, 130, 246, 0.22);
+  background: linear-gradient(
+    180deg,
+    rgba(19, 27, 42, 0.88) 0%,
+    rgba(12, 17, 28, 0.94) 100%
+  );
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(148, 163, 184, 0.14);
   box-shadow:
-    inset 0 1px 0 rgba(186, 230, 253, 0.1),
-    0 20px 44px -20px rgba(0, 0, 0, 0.88);
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 24px 56px -24px rgba(0, 0, 0, 0.92),
+    0 0 0 1px rgba(56, 189, 248, 0.04);
 }
 
 .cv-inset {
-  background-color: rgba(10, 14, 22, 0.9);
-  border: 1px solid rgba(36, 51, 76, 0.72);
+  background: rgba(8, 12, 20, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
 }
 
-/* Controlled Primary CTA — Linear Blue */
+/* Subtle Interactive Visualizer Stage Surface */
+.cv-stage-canvas {
+  background-color: #070B13;
+  background-image:
+    radial-gradient(ellipse 70% 55% at 50% 0%, rgba(56, 189, 248, 0.06), transparent 70%),
+    radial-gradient(rgba(148, 163, 184, 0.11) 1px, transparent 1px);
+  background-size: 100% 100%, 22px 22px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+/* Controlled Primary CTA — Crisp Linear Blue with Top Specular Edge */
 .cv-btn-primary {
   background: linear-gradient(180deg, #3B82F6 0%, #2563EB 100%);
   color: #FFFFFF;
   font-weight: 600;
-  border: 1px solid rgba(96, 165, 250, 0.35);
+  border: 1px solid rgba(147, 197, 253, 0.28);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
     0 8px 20px -8px rgba(37, 99, 235, 0.55);
-  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), filter 150ms ease, box-shadow 150ms ease;
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), filter 160ms ease, box-shadow 160ms ease;
 }
 
 .cv-btn-primary:hover {
-  filter: brightness(1.08);
+  filter: brightness(1.07);
   transform: translateY(-1px);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.25),
-    0 12px 24px -8px rgba(59, 130, 246, 0.6);
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 12px 26px -8px rgba(59, 130, 246, 0.62);
 }
 
 .cv-btn-primary:active {
-  transform: translateY(0.5px);
+  transform: translateY(0);
 }
 
-/* Secondary Neutral Action */
+/* Secondary Glass-Charcoal Action */
 .cv-btn-secondary {
-  background-color: #141A24;
-  color: #E6EDF3;
-  font-weight: 600;
-  border: 1px solid #263144;
-  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), border-color 150ms ease, background-color 150ms ease;
+  background: rgba(255, 255, 255, 0.035);
+  color: #E2E8F0;
+  font-weight: 500;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition: transform 160ms cubic-bezier(0.16, 1, 0.3, 1), border-color 160ms ease, background-color 160ms ease, color 160ms ease;
 }
 
 .cv-btn-secondary:hover {
-  background-color: #1A2230;
-  border-color: #3B4C68;
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(148, 163, 184, 0.26);
+  color: #FFFFFF;
   transform: translateY(-1px);
 }
 
-/* Controlled Cyan / Emerald Execution Action */
+.cv-btn-secondary:active {
+  transform: translateY(0);
+}
+
+/* Controlled Emerald Execution Action */
 .cv-btn-run {
-  background-color: #0F2922;
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.16) 0%, rgba(5, 150, 105, 0.14) 100%);
   color: #34D399;
   font-weight: 600;
   border: 1px solid rgba(52, 211, 153, 0.32);
-  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+  box-shadow: inset 0 1px 0 rgba(110, 231, 183, 0.14);
+  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
 }
 
 .cv-btn-run:hover {
-  background-color: #14362D;
-  border-color: rgba(52, 211, 153, 0.55);
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.24) 0%, rgba(5, 150, 105, 0.2) 100%);
+  border-color: rgba(52, 211, 153, 0.52);
+  transform: translateY(-1px);
 }
 
-/* Subtle Custom Scrollbars for Code & Split Panes */
+/* Subtle Custom Scrollbars */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0A0D12;
+  background: #06090F;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #232D3F;
+  background: rgba(148, 163, 184, 0.2);
   border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #334158;
+  background: rgba(148, 163, 184, 0.34);
 }
 
 @media (prefers-reduced-motion: reduce) {

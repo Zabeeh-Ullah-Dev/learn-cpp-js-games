@@ -112,16 +112,14 @@ export const DashboardPage: React.FC = () => {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 space-y-8">
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div className="space-y-1">
-          <p className="text-xs font-mono uppercase tracking-wider text-[#3B82F6]">
-            Engineering Telemetry
-          </p>
-          <h1 className="text-3xl font-bold text-[#E6EDF3]">Learning Dashboard</h1>
+        <div className="space-y-1.5">
+          <p className="text-xs font-medium text-sky-400">Progress &amp; Analytics</p>
+          <h1 className="text-3xl font-bold text-white">Learning Dashboard</h1>
           <p className="text-sm text-slate-400">
             Track curriculum mastery, problem-solving velocity, streak consistency, and bookmarks.
           </p>
         </div>
-        <Link to="/dsa" className="inline-flex items-center gap-2 px-4 py-2 rounded-md text-xs cv-btn-primary">
+        <Link to="/dsa" className="inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs cv-btn-primary">
           <span>Continue Practice</span>
           <ArrowRight className="w-3.5 h-3.5" />
         </Link>
