@@ -8,8 +8,10 @@ import {
   computeGraphAnimationTimings,
   delayMsToSpeedMultiplier,
   formatPlaybackSpeed,
+  generateRandomConnectedGraph,
   getUndirectedEdgeKey,
   inspectGraphNode,
+  isGraphConnected,
   reconstructTraversalPath,
   speedMultiplierToDelayMs,
 } from './graphTraversal';
@@ -105,5 +107,38 @@ test('computeGraphAnimationTimings scales transitions monotonically with delayMs
   assert.ok(normal.transitionMs < slow.transitionMs);
   assert.ok(fast.dashDurationMs < normal.dashDurationMs);
   assert.ok(normal.dashDurationMs < slow.dashDurationMs);
+});
+
+test('generateRandomConnectedGraph always produces valid connected graphs traversable by BFS and DFS', () => {
+  // Deterministic LCG PRNG across 25 distinct seeds
+  for (let seed = 1; seed <= 25; seed++) {
+    let s = seed * 1664525 + 1013904223;
+    const rng = () => {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 0x100000000;
+    };
+
+    const g = generateRandomConnectedGraph({ minNodes: 6, maxNodes: 9, rng });
+    assert.ok(g.nodes.length >= 6 && g.nodes.length <= 9);
+    assert.ok(g.edges.length >= g.nodes.length - 1);
+    assert.equal(isGraphConnected(g.nodes, g.edges), true);
+
+    // No self-loops and no duplicate undirected edges
+    const seen = new Set<string>();
+    const nodeIds = new Set(g.nodes.map((n) => n.id));
+    for (const e of g.edges) {
+      assert.notEqual(e.from, e.to);
+      assert.ok(nodeIds.has(e.from) && nodeIds.has(e.to));
+      const key = getUndirectedEdgeKey(e.from, e.to);
+      assert.equal(seen.has(key), false);
+      seen.add(key);
+    }
+
+    // Both BFS and DFS must visit every single vertex cleanly
+    const bfsSteps = generateGraphTraversalSteps('bfs', g.nodes[0].id, g);
+    const dfsSteps = generateGraphTraversalSteps('dfs', g.nodes[0].id, g);
+    assert.equal(bfsSteps[bfsSteps.length - 1].order.length, g.nodes.length);
+    assert.equal(dfsSteps[dfsSteps.length - 1].order.length, g.nodes.length);
+  }
 });
 

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Code2, Menu, Search, Terminal, X } from 'lucide-react';
 import { StreakCounter } from '../common/StreakCounter';
 
@@ -53,9 +54,11 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSearch }) => {
                 <>
                   <span>{item.label}</span>
                   {isActive && (
-                    <span
+                    <motion.span
+                      layoutId="nav-active-indicator"
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                       aria-hidden="true"
-                      className="absolute inset-x-3 -bottom-[13px] h-[2px] rounded-full bg-gradient-to-r from-blue-400 via-cyan-400 to-blue-400"
+                      className="absolute inset-x-3 -bottom-[13px] h-[2px] rounded-full bg-gradient-to-r from-blue-400 via-cyan-400 to-blue-400 shadow-[0_0_10px_rgba(56,189,248,0.55)]"
                     />
                   )}
                 </>
@@ -103,43 +106,53 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenSearch }) => {
       </div>
 
       {/* Mobile Navigation Drawer */}
-      {mobileOpen && (
-        <div className="md:hidden border-t border-white/[0.07] bg-[#080C14]/98 backdrop-blur-xl px-4 py-3 space-y-1">
-          {NAV_LINKS.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              onClick={() => setMobileOpen(false)}
-              className={({ isActive }) =>
-                `block px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                  isActive
-                    ? 'bg-white/[0.07] text-white'
-                    : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.03]'
-                }`
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
-          <div className="pt-2.5 mt-1 border-t border-white/[0.07] flex items-center gap-2">
-            <Link
-              to="/profile"
-              onClick={() => setMobileOpen(false)}
-              className="flex-1 text-center py-2 rounded-lg text-xs cv-btn-secondary"
-            >
-              Creator Profile
-            </Link>
-            <Link
-              to="/problem/two-sum"
-              onClick={() => setMobileOpen(false)}
-              className="flex-1 text-center py-2 rounded-lg text-xs cv-btn-primary"
-            >
-              Start Coding
-            </Link>
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {mobileOpen && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            className="md:hidden overflow-hidden border-t border-white/[0.07] bg-[#080C14]/98 backdrop-blur-xl"
+          >
+            <div className="px-4 py-3 space-y-1">
+              {NAV_LINKS.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.end}
+                  onClick={() => setMobileOpen(false)}
+                  className={({ isActive }) =>
+                    `block px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+                      isActive
+                        ? 'bg-white/[0.07] text-white'
+                        : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.03]'
+                    }`
+                  }
+                >
+                  {item.label}
+                </NavLink>
+              ))}
+              <div className="pt-2.5 mt-1 border-t border-white/[0.07] flex items-center gap-2">
+                <Link
+                  to="/profile"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex-1 text-center py-2 rounded-lg text-xs cv-btn-secondary"
+                >
+                  Creator Profile
+                </Link>
+                <Link
+                  to="/problem/two-sum"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex-1 text-center py-2 rounded-lg text-xs cv-btn-primary"
+                >
+                  Start Coding
+                </Link>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </header>
   );
 };

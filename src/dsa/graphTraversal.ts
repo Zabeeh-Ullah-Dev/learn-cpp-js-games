@@ -1,4 +1,23 @@
-import type { GraphStep } from './visualizers';
+import {
+  SAMPLE_GRAPH_EDGES,
+  SAMPLE_GRAPH_NODES,
+  buildGraphAdjacency,
+  type GraphEdgeDef,
+  type GraphNodeDef,
+  type GraphStep,
+} from './visualizers';
+
+export interface GraphData {
+  id: string;
+  nodes: GraphNodeDef[];
+  edges: GraphEdgeDef[];
+}
+
+export const DEFAULT_GRAPH_DATA: GraphData = {
+  id: 'default-graph',
+  nodes: SAMPLE_GRAPH_NODES,
+  edges: SAMPLE_GRAPH_EDGES,
+};
 
 export type GraphNodeState = 'active' | 'visited' | 'frontier' | 'unvisited';
 
@@ -156,5 +175,160 @@ export function computeGraphAnimationTimings(delayMs: number): {
   const transitionMs = Math.min(340, Math.max(70, Math.round(safeDelay * 0.34)));
   const dashDurationMs = Math.min(1400, Math.max(220, Math.round(safeDelay * 0.9)));
   return { transitionMs, dashDurationMs };
+}
+
+const VERTEX_ALPHABET = 'ABCDEFGHIJKL';
+
+/**
+ * Verifies via BFS whether an undirected graph has all vertices in a single connected component.
+ */
+export function isGraphConnected(nodes: GraphNodeDef[], edges: GraphEdgeDef[]): boolean {
+  if (nodes.length <= 1) return true;
+  const adj = buildGraphAdjacency(nodes, edges);
+  const visited = new Set<string>([nodes[0].id]);
+  const queue: string[] = [nodes[0].id];
+
+  while (queue.length > 0) {
+    const u = queue.shift()!;
+    for (const v of adj[u] ?? []) {
+      if (!visited.has(v)) {
+        visited.add(v);
+        queue.push(v);
+      }
+    }
+  }
+
+  return visited.size === nodes.length;
+}
+
+let randomGraphCounter = 0;
+
+/**
+ * Generates a new valid, connected, well-spaced undirected graph with 6–9 vertices
+ * and a spanning tree plus 2–5 realistic nearby cycle edges.
+ */
+export function generateRandomConnectedGraph(options?: {
+  minNodes?: number;
+  maxNodes?: number;
+  rng?: () => number;
+}): GraphData {
+  const rng = options?.rng ?? Math.random;
+  const minNodes = Math.max(4, Math.min(10, options?.minNodes ?? 6));
+  const maxNodes = Math.max(minNodes, Math.min(10, options?.maxNodes ?? 9));
+
+  const count = minNodes + Math.floor(rng() * (maxNodes - minNodes + 1));
+  const ids = Array.from({ length: count }, (_, i) => VERTEX_ALPHABET[i]);
+
+  // Lay out nodes across 3–4 organic layered columns with safe vertical separation
+  const cols = count >= 8 ? 4 : 3;
+  const xMin = 88;
+  const xMax = 492;
+  const yMin = 56;
+  const yMax = 258;
+
+  const colBuckets: string[][] = Array.from({ length: cols }, () => []);
+  // Place start vertex A on the far left for natural left-to-right visual flow
+  colBuckets[0].push(ids[0]);
+  for (let i = 1; i < count; i++) {
+    // Distribute remaining vertices evenly across columns 1..cols-1 (or 0..cols-1)
+    const bucketIdx = i === count - 1 ? cols - 1 : 1 + ((i - 1) % (cols - 1));
+    colBuckets[bucketIdx].push(ids[i]);
+  }
+
+  const nodes: GraphNodeDef[] = [];
+  for (let c = 0; c < cols; c++) {
+    const bucket = colBuckets[c];
+    const baseX = xMin + (c / Math.max(1, cols - 1)) * (xMax - xMin);
+    for (let r = 0; r < bucket.length; r++) {
+      const baseY =
+        bucket.length === 1
+          ? (yMin + yMax) / 2
+          : yMin + (r / (bucket.length - 1)) * (yMax - yMin);
+      const jitterX = Math.round((rng() - 0.5) * 34);
+      const jitterY = Math.round((rng() - 0.5) * 26);
+      nodes.push({
+        id: bucket[r],
+        x: Math.round(Math.min(xMax + 10, Math.max(xMin - 10, baseX + jitterX))),
+        y: Math.round(Math.min(yMax + 8, Math.max(yMin - 8, baseY + jitterY))),
+      });
+    }
+  }
+
+  // Sort nodes by ID so A..I stay in canonical order
+  nodes.sort((a, b) => a.id.localeCompare(b.id));
+
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const distBetween = (aId: string, bId: string): number => {
+    const a = byId.get(aId)!;
+    const b = byId.get(bId)!;
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  };
+
+  // Step 1: Build a guaranteed connected random spanning tree (preferring spatially close parents for clarity)
+  const edgeKeys = new Set<string>();
+  const edges: GraphEdgeDef[] = [];
+
+  const addEdge = (u: string, v: string): boolean => {
+    if (u === v) return false;
+    const key = getUndirectedEdgeKey(u, v);
+    if (edgeKeys.has(key)) return false;
+    edgeKeys.add(key);
+    const [from, to] = u < v ? [u, v] : [v, u];
+    edges.push({ from, to });
+    return true;
+  };
+
+  // Fisher-Yates shuffle of non-start vertices
+  const shuffled = [...ids];
+  for (let i = shuffled.length - 1; i > 1; i--) {
+    const j = 1 + Math.floor(rng() * i);
+    const tmp = shuffled[i];
+    shuffled[i] = shuffled[j];
+    shuffled[j] = tmp;
+  }
+
+  const connected: string[] = [shuffled[0]];
+  for (let i = 1; i < shuffled.length; i++) {
+    const currId = shuffled[i];
+    // Pick among the 3 closest already-connected vertices for clean, readable planar-ish topology
+    const candidates = [...connected].sort(
+      (a, b) => distBetween(currId, a) - distBetween(currId, b)
+    );
+    const poolSize = Math.min(candidates.length, 3);
+    const parentId = candidates[Math.floor(rng() * poolSize)];
+    addEdge(parentId, currId);
+    connected.push(currId);
+  }
+
+  // Step 2: Add 2–5 realistic cycle/shortcut edges preferring shorter spatial distances
+  const allPossiblePairs: { u: string; v: string; dist: number }[] = [];
+  for (let i = 0; i < ids.length; i++) {
+    for (let j = i + 1; j < ids.length; j++) {
+      const key = getUndirectedEdgeKey(ids[i], ids[j]);
+      if (!edgeKeys.has(key)) {
+        allPossiblePairs.push({
+          u: ids[i],
+          v: ids[j],
+          dist: distBetween(ids[i], ids[j]),
+        });
+      }
+    }
+  }
+  allPossiblePairs.sort((a, b) => a.dist - b.dist);
+
+  const extraCount = 2 + Math.floor(rng() * Math.min(4, Math.max(1, count - 3)));
+  const topPool = allPossiblePairs.slice(0, Math.min(allPossiblePairs.length, extraCount * 3));
+  for (let k = 0; k < extraCount && topPool.length > 0; k++) {
+    const pickIdx = Math.floor(rng() * topPool.length);
+    const picked = topPool.splice(pickIdx, 1)[0];
+    addEdge(picked.u, picked.v);
+  }
+
+  randomGraphCounter += 1;
+  return {
+    id: `random-graph-${Date.now()}-${randomGraphCounter}`,
+    nodes,
+    edges,
+  };
 }
 

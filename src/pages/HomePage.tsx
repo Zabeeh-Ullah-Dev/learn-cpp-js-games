@@ -15,9 +15,15 @@ import {
   Mail,
   Trophy,
 } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { DifficultyBadge, StatusIndicator } from '../components/common/DifficultyBadge';
 import { HeroCodeStudio } from '../components/home/HeroCodeStudio';
-import { ScrollReveal, TiltCard } from '../components/ui/MotionPrimitives';
+import {
+  ScrollReveal,
+  StaggerGrid,
+  StaggerItem,
+  TiltCard,
+} from '../components/ui/MotionPrimitives';
 import { CREATOR_INFO, CREATOR_SOCIAL_LINKS } from '../data/creator';
 import {
   DSA_PROBLEMS,
@@ -106,14 +112,19 @@ export const HomePage: React.FC = () => {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-16 space-y-20">
       {/* HERO SECTION */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-        <div className="lg:col-span-6 space-y-6">
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+          className="lg:col-span-6 space-y-6"
+        >
           <p className="text-xs font-medium tracking-wide text-sky-400">
             C++ &amp; JavaScript · Structured CS Curriculum &amp; Live Algorithm Visualizer
           </p>
 
           <h1 className="text-4xl sm:text-5xl lg:text-[3.4rem] font-extrabold leading-[1.07] tracking-tight text-white">
             Master the Art of{' '}
-            <span className="bg-gradient-to-r from-sky-300 via-blue-400 to-cyan-300 bg-clip-text text-transparent">
+            <span className="cv-gradient-flow bg-gradient-to-r from-sky-300 via-blue-400 to-cyan-300 bg-clip-text text-transparent">
               Programming.
             </span>
           </h1>
@@ -168,11 +179,16 @@ export const HomePage: React.FC = () => {
               </div>
             ))}
           </div>
-        </div>
+        </motion.div>
 
-        <div className="lg:col-span-6">
+        <motion.div
+          initial={{ opacity: 0, y: 20, scale: 0.985 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.58, delay: 0.08, ease: [0.16, 1, 0.3, 1] }}
+          className="lg:col-span-6"
+        >
           <HeroCodeStudio />
-        </div>
+        </motion.div>
       </section>
 
       {/* 3 STRUCTURED LEARNING PATHS */}
@@ -194,55 +210,57 @@ export const HomePage: React.FC = () => {
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <StaggerGrid className="grid grid-cols-1 md:grid-cols-3 gap-5">
             {paths.map((path) => {
               const Icon = path.icon;
               const pct = Math.round((path.completed / Math.max(1, path.total)) * 100);
               return (
-                <TiltCard key={path.title} className="h-full">
-                  <Link
-                    to={path.to}
-                    className="group cv-surface hover:border-white/[0.16] rounded-xl p-6 h-full flex flex-col justify-between gap-6 transition-colors"
-                  >
-                    <div className="space-y-4">
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-white/[0.04] border border-white/[0.09] flex items-center justify-center group-hover:border-sky-400/35 transition-colors">
-                          <Icon className={`w-5 h-5 ${path.iconColor}`} />
+                <StaggerItem key={path.title} className="h-full">
+                  <TiltCard className="h-full">
+                    <Link
+                      to={path.to}
+                      className="group cv-surface hover:border-white/[0.16] rounded-xl p-6 h-full flex flex-col justify-between gap-6 transition-colors"
+                    >
+                      <div className="space-y-4">
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="w-10 h-10 rounded-lg bg-white/[0.04] border border-white/[0.09] flex items-center justify-center group-hover:border-sky-400/35 transition-colors">
+                            <Icon className={`w-5 h-5 ${path.iconColor}`} />
+                          </div>
+                          <span className="font-mono text-[11px] text-slate-400">{path.difficulty}</span>
                         </div>
-                        <span className="font-mono text-[11px] text-slate-400">{path.difficulty}</span>
+
+                        <div className="space-y-2">
+                          <h3 className="text-lg font-bold text-slate-100 group-hover:text-white transition-colors">
+                            {path.title}
+                          </h3>
+                          <p className="text-xs font-mono text-slate-500">{path.countLabel}</p>
+                          <p className="text-sm text-slate-400 leading-relaxed">{path.description}</p>
+                        </div>
                       </div>
 
-                      <div className="space-y-2">
-                        <h3 className="text-lg font-bold text-slate-100 group-hover:text-white transition-colors">
-                          {path.title}
-                        </h3>
-                        <p className="text-xs font-mono text-slate-500">{path.countLabel}</p>
-                        <p className="text-sm text-slate-400 leading-relaxed">{path.description}</p>
+                      <div className="space-y-2.5 pt-4 border-t border-white/[0.06]">
+                        <div className="flex items-center justify-between text-xs font-mono">
+                          <span className="text-slate-500">Completion</span>
+                          <span className="text-slate-200 tabular-nums">
+                            {path.completed}/{path.total} ({pct}%)
+                          </span>
+                        </div>
+                        <div className="h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
+                          <div
+                            className="h-full rounded-full transition-all duration-300"
+                            style={{
+                              width: `${pct}%`,
+                              background: `linear-gradient(90deg, ${path.accentFrom}, ${path.accentTo})`,
+                            }}
+                          />
+                        </div>
                       </div>
-                    </div>
-
-                    <div className="space-y-2.5 pt-4 border-t border-white/[0.06]">
-                      <div className="flex items-center justify-between text-xs font-mono">
-                        <span className="text-slate-500">Completion</span>
-                        <span className="text-slate-200 tabular-nums">
-                          {path.completed}/{path.total} ({pct}%)
-                        </span>
-                      </div>
-                      <div className="h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
-                        <div
-                          className="h-full rounded-full transition-all duration-300"
-                          style={{
-                            width: `${pct}%`,
-                            background: `linear-gradient(90deg, ${path.accentFrom}, ${path.accentTo})`,
-                          }}
-                        />
-                      </div>
-                    </div>
-                  </Link>
-                </TiltCard>
+                    </Link>
+                  </TiltCard>
+                </StaggerItem>
               );
             })}
-          </div>
+          </StaggerGrid>
         </section>
       </ScrollReveal>
 
@@ -265,37 +283,39 @@ export const HomePage: React.FC = () => {
             </Link>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <StaggerGrid className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" staggerSec={0.045}>
             {featuredProblems.map((prob) => {
               const st = problemStatus[prob.id] ?? 'not-started';
               return (
-                <TiltCard key={prob.id} className="h-full">
-                  <Link
-                    to={`/problem/${prob.id}`}
-                    className="group cv-surface hover:border-white/[0.16] rounded-xl p-5 h-full flex flex-col justify-between gap-4 transition-colors"
-                  >
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-xs text-slate-500">#{prob.number}</span>
-                        <DifficultyBadge difficulty={prob.difficulty} compact />
+                <StaggerItem key={prob.id} className="h-full">
+                  <TiltCard className="h-full">
+                    <Link
+                      to={`/problem/${prob.id}`}
+                      className="group cv-surface hover:border-white/[0.16] rounded-xl p-5 h-full flex flex-col justify-between gap-4 transition-colors"
+                    >
+                      <div className="space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-xs text-slate-500">#{prob.number}</span>
+                          <DifficultyBadge difficulty={prob.difficulty} compact />
+                        </div>
+                        <h3 className="text-[15.5px] font-semibold text-slate-100 group-hover:text-sky-300 transition-colors">
+                          {prob.title}
+                        </h3>
+                        <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
+                          {prob.statement}
+                        </p>
                       </div>
-                      <h3 className="text-[15.5px] font-semibold text-slate-100 group-hover:text-sky-300 transition-colors">
-                        {prob.title}
-                      </h3>
-                      <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
-                        {prob.statement}
-                      </p>
-                    </div>
 
-                    <div className="flex items-center justify-between pt-3 border-t border-white/[0.06] text-xs">
-                      <StatusIndicator status={st} />
-                      <span className="font-mono text-slate-500">{prob.topic}</span>
-                    </div>
-                  </Link>
-                </TiltCard>
+                      <div className="flex items-center justify-between pt-3 border-t border-white/[0.06] text-xs">
+                        <StatusIndicator status={st} />
+                        <span className="font-mono text-slate-500">{prob.topic}</span>
+                      </div>
+                    </Link>
+                  </TiltCard>
+                </StaggerItem>
               );
             })}
-          </div>
+          </StaggerGrid>
         </section>
       </ScrollReveal>
 

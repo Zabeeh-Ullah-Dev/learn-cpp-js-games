@@ -1141,10 +1141,14 @@ export const SAMPLE_GRAPH_EDGES: GraphEdgeDef[] = [
   { from: 'F', to: 'H' },
 ];
 
-export function buildGraphAdjacency(): Record<string, string[]> {
+export function buildGraphAdjacency(
+  nodes: GraphNodeDef[] = SAMPLE_GRAPH_NODES,
+  edges: GraphEdgeDef[] = SAMPLE_GRAPH_EDGES
+): Record<string, string[]> {
   const adj: Record<string, string[]> = {};
-  for (const node of SAMPLE_GRAPH_NODES) adj[node.id] = [];
-  for (const edge of SAMPLE_GRAPH_EDGES) {
+  for (const node of nodes) adj[node.id] = [];
+  for (const edge of edges) {
+    if (!adj[edge.from] || !adj[edge.to]) continue;
     adj[edge.from].push(edge.to);
     adj[edge.to].push(edge.from);
   }
@@ -1156,10 +1160,14 @@ export function buildGraphAdjacency(): Record<string, string[]> {
 
 export function generateGraphTraversalSteps(
   mode: GraphTraversalMode,
-  startNodeId = 'A'
+  startNodeId = 'A',
+  customGraph?: { nodes: GraphNodeDef[]; edges: GraphEdgeDef[] }
 ): GraphStep[] {
-  const adj = buildGraphAdjacency();
-  const start = adj[startNodeId] ? startNodeId : 'A';
+  const nodes = customGraph?.nodes ?? SAMPLE_GRAPH_NODES;
+  const edges = customGraph?.edges ?? SAMPLE_GRAPH_EDGES;
+  const adj = buildGraphAdjacency(nodes, edges);
+  const fallbackStart = nodes[0]?.id ?? 'A';
+  const start = adj[startNodeId] ? startNodeId : fallbackStart;
   const steps: GraphStep[] = [];
 
   if (mode === 'bfs') {

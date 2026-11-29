@@ -19,6 +19,7 @@ import {
   type QueueStep,
   type StackStep,
 } from '../../dsa/advancedVisualizers';
+import type { GraphData } from '../../dsa/graphTraversal';
 import { GraphAlgorithmVisualizer } from './GraphAlgorithmVisualizer';
 
 export type VisualizerAlgoId =
@@ -47,6 +48,9 @@ interface VisualizerStageProps {
   onSelectStartNode?: (nodeId: string) => void;
   playbackSpeedMs?: number;
   onPlaybackSpeedChange?: (delayMs: number) => void;
+  graphData?: GraphData;
+  onGenerateRandomGraph?: () => void;
+  onResetDefaultGraph?: () => void;
 }
 
 export const VisualizerStage: React.FC<VisualizerStageProps> = ({
@@ -57,6 +61,9 @@ export const VisualizerStage: React.FC<VisualizerStageProps> = ({
   onSelectStartNode,
   playbackSpeedMs,
   onPlaybackSpeedChange,
+  graphData,
+  onGenerateRandomGraph,
+  onResetDefaultGraph,
 }) => {
   // 1) SORTING ALGORITHMS (Bubble, Selection, Insertion, Merge, Quick, Heap)
   if (
@@ -449,6 +456,9 @@ export const VisualizerStage: React.FC<VisualizerStageProps> = ({
         onSelectStartNode={onSelectStartNode}
         playbackSpeedMs={playbackSpeedMs}
         onPlaybackSpeedChange={onPlaybackSpeedChange}
+        graphData={graphData}
+        onGenerateRandomGraph={onGenerateRandomGraph}
+        onResetDefaultGraph={onResetDefaultGraph}
       />
     );
   }

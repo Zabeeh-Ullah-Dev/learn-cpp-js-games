@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { AnimatePresence } from 'framer-motion';
 import { Navbar } from './components/layout/Navbar';
 import { Footer } from './components/layout/Footer';
 import { GlobalSearchModal } from './components/layout/GlobalSearchModal';
+import { PageTransition, ScrollProgressBar } from './components/ui/MotionPrimitives';
 import { HomePage } from './pages/HomePage';
 import { LearnPage } from './pages/LearnPage';
 import { FundamentalsPage } from './pages/FundamentalsPage';
@@ -59,24 +61,30 @@ const AppShell: React.FC = () => {
         />
       )}
 
+      {!isWorkspaceRoute && <ScrollProgressBar />}
+
       <div className="relative z-10 min-h-screen w-full min-w-0 flex flex-col">
         <Navbar onOpenSearch={() => setSearchOpen(true)} />
 
         <main className="flex-1 w-full min-w-0 flex flex-col">
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/learn" element={<LearnPage />} />
-            <Route path="/fundamentals" element={<FundamentalsPage />} />
-            <Route path="/oop" element={<OopPage />} />
-            <Route path="/dsa" element={<DsaPage />} />
-            <Route path="/dsa/topic/:topicId" element={<DsaTopicPage />} />
-            <Route path="/visualizer" element={<VisualizerPage />} />
-            <Route path="/problem/:id" element={<ProblemWorkspacePage />} />
-            <Route path="/daily" element={<DailyChallengePage />} />
-            <Route path="/dashboard" element={<DashboardPage />} />
-            <Route path="/profile" element={<ProfilePage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+          <AnimatePresence mode="wait" initial={false}>
+            <PageTransition key={location.pathname} className="flex-1 w-full min-w-0 flex flex-col">
+              <Routes location={location}>
+                <Route path="/" element={<HomePage />} />
+                <Route path="/learn" element={<LearnPage />} />
+                <Route path="/fundamentals" element={<FundamentalsPage />} />
+                <Route path="/oop" element={<OopPage />} />
+                <Route path="/dsa" element={<DsaPage />} />
+                <Route path="/dsa/topic/:topicId" element={<DsaTopicPage />} />
+                <Route path="/visualizer" element={<VisualizerPage />} />
+                <Route path="/problem/:id" element={<ProblemWorkspacePage />} />
+                <Route path="/daily" element={<DailyChallengePage />} />
+                <Route path="/dashboard" element={<DashboardPage />} />
+                <Route path="/profile" element={<ProfilePage />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </PageTransition>
+          </AnimatePresence>
         </main>
 
         {!isWorkspaceRoute && <Footer />}

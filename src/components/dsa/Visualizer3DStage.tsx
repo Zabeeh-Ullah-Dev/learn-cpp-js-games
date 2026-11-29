@@ -28,6 +28,7 @@ import {
   computeSortingBarLayouts,
   projectGraphNodeTo3D,
 } from '../../dsa/visualizer3dMath';
+import { getUndirectedEdgeKey, type GraphData } from '../../dsa/graphTraversal';
 import { detectWebGLCapabilities } from '../../utils/webgl';
 import { VisualizerStage, type VisualizerAlgoId } from './VisualizerStage';
 
@@ -36,6 +37,9 @@ const _up = new THREE.Vector3(0, 1, 0);
 const _dir = new THREE.Vector3();
 const _mid = new THREE.Vector3();
 const _quat = new THREE.Quaternion();
+const _fromVec = new THREE.Vector3();
+const _toVec = new THREE.Vector3();
+const _pulsePos = new THREE.Vector3();
 
 /** Cached crisp CanvasTexture badge generator for 3D labels (numeric values, node IDs, weights) */
 const labelTexCache = new Map<string, THREE.CanvasTexture>();
@@ -164,8 +168,53 @@ const DemandSyncDriver: React.FC<{ triggerKey: string; isSoftwareGl: boolean }> 
   return null;
 };
 
-/** Grounded architectural studio grid plinth shared across all 3D DSA visualizations */
-const StudioStageFloor: React.FC = () => {
+/** Smoothly glides camera into the preset vantage point on mount; cancels immediately on user OrbitControls drag */
+const SmoothCameraRig: React.FC<{
+  targetPos: [number, number, number];
+  isSoftwareGl: boolean;
+  userDraggingRef: React.MutableRefObject<boolean>;
+}> = ({ targetPos, isSoftwareGl, userDraggingRef }) => {
+  const { camera } = useThree();
+  const settledRef = useRef(isSoftwareGl);
+
+  useEffect(() => {
+    if (isSoftwareGl) {
+      camera.position.set(targetPos[0], targetPos[1], targetPos[2]);
+      settledRef.current = true;
+      return;
+    }
+    // Start slightly elevated and pulled back for a refined cinematic settle
+    camera.position.set(targetPos[0], targetPos[1] + 0.9, targetPos[2] + 1.45);
+    settledRef.current = false;
+  }, [camera, targetPos, isSoftwareGl]);
+
+  useFrame((_, delta) => {
+    if (settledRef.current || userDraggingRef.current) {
+      settledRef.current = true;
+      return;
+    }
+    const dt = Math.min(delta, 0.05);
+    camera.position.x = THREE.MathUtils.damp(camera.position.x, targetPos[0], 5.5, dt);
+    camera.position.y = THREE.MathUtils.damp(camera.position.y, targetPos[1], 5.5, dt);
+    camera.position.z = THREE.MathUtils.damp(camera.position.z, targetPos[2], 5.5, dt);
+
+    const dx = camera.position.x - targetPos[0];
+    const dy = camera.position.y - targetPos[1];
+    const dz = camera.position.z - targetPos[2];
+    if (dx * dx + dy * dy + dz * dz < 0.0004) {
+      camera.position.set(targetPos[0], targetPos[1], targetPos[2]);
+      settledRef.current = true;
+    }
+  });
+
+  return null;
+};
+
+/** Grounded architectural studio grid plinth with subtle rotating telemetry rings */
+const StudioStageFloor: React.FC<{ isSoftwareGl: boolean }> = ({ isSoftwareGl }) => {
+  const outerRingRef = useRef<THREE.Mesh>(null);
+  const innerRingRef = useRef<THREE.Mesh>(null);
+
   const gridTex = useMemo(() => {
     const canvas = document.createElement('canvas');
     canvas.width = 512;
@@ -188,7 +237,7 @@ const StudioStageFloor: React.FC = () => {
     }
 
     const grad = ctx.createRadialGradient(256, 256, 40, 256, 256, 256);
-    grad.addColorStop(0, 'rgba(34, 211, 238, 0.12)');
+    grad.addColorStop(0, 'rgba(34, 211, 238, 0.14)');
     grad.addColorStop(0.65, 'rgba(9, 15, 26, 0.15)');
     grad.addColorStop(1, 'rgba(8, 12, 20, 1)');
     ctx.fillStyle = grad;
@@ -201,13 +250,20 @@ const StudioStageFloor: React.FC = () => {
 
   useEffect(() => () => gridTex.dispose(), [gridTex]);
 
+  useFrame((_, delta) => {
+    if (isSoftwareGl) return;
+    const dt = Math.min(delta, 0.05);
+    if (outerRingRef.current) outerRingRef.current.rotation.z += dt * 0.14;
+    if (innerRingRef.current) innerRingRef.current.rotation.z -= dt * 0.22;
+  });
+
   return (
     <group position={[0, -1.85, 0]}>
       <mesh rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[7.2, 64]} />
         <meshStandardMaterial map={gridTex} metalness={0.35} roughness={0.62} />
       </mesh>
-      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
+      <mesh ref={outerRingRef} rotation={[Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
         <torusGeometry args={[6.9, 0.028, 12, 72]} />
         <meshStandardMaterial
           color="#38BDF8"
@@ -217,11 +273,23 @@ const StudioStageFloor: React.FC = () => {
           roughness={0.22}
         />
       </mesh>
+      <mesh ref={innerRingRef} rotation={[Math.PI / 2, 0, 0]} position={[0, 0.025, 0]}>
+        <torusGeometry args={[4.6, 0.014, 8, 64]} />
+        <meshStandardMaterial
+          color="#60A5FA"
+          emissive="#1D4ED8"
+          emissiveIntensity={0.45}
+          metalness={0.82}
+          roughness={0.24}
+          transparent
+          opacity={0.55}
+        />
+      </mesh>
     </group>
   );
 };
 
-/** 3D Cylinder Connector between two arbitrary 3D points */
+/** 3D Cylinder Connector between two arbitrary 3D points with optional traveling energy pulse */
 const EdgeBeam3D: React.FC<{
   from: [number, number, number];
   to: [number, number, number];
@@ -229,7 +297,23 @@ const EdgeBeam3D: React.FC<{
   emissive?: string;
   radius?: number;
   withArrowHead?: boolean;
-}> = ({ from, to, color, emissive = '#000000', radius = 0.036, withArrowHead = false }) => {
+  animatedPulse?: boolean;
+  pulseSpeed?: number;
+  isSoftwareGl?: boolean;
+}> = ({
+  from,
+  to,
+  color,
+  emissive = '#000000',
+  radius = 0.036,
+  withArrowHead = false,
+  animatedPulse = false,
+  pulseSpeed = 1.4,
+  isSoftwareGl = false,
+}) => {
+  const pulseRef = useRef<THREE.Mesh>(null);
+  const progressRef = useRef(0.5);
+
   const { position, quaternion, length, arrowPos } = useMemo(() => {
     const a = new THREE.Vector3(...from);
     const b = new THREE.Vector3(...to);
@@ -247,6 +331,20 @@ const EdgeBeam3D: React.FC<{
     };
   }, [from, to]);
 
+  useFrame((_, delta) => {
+    if (!animatedPulse || !pulseRef.current) return;
+    if (isSoftwareGl) {
+      pulseRef.current.position.set(position[0], position[1], position[2]);
+      return;
+    }
+    const dt = Math.min(delta, 0.05);
+    progressRef.current = (progressRef.current + dt * pulseSpeed) % 1;
+    _fromVec.set(from[0], from[1], from[2]);
+    _toVec.set(to[0], to[1], to[2]);
+    _pulsePos.lerpVectors(_fromVec, _toVec, progressRef.current);
+    pulseRef.current.position.copy(_pulsePos);
+  });
+
   return (
     <group>
       <mesh position={position} quaternion={quaternion}>
@@ -254,11 +352,23 @@ const EdgeBeam3D: React.FC<{
         <meshStandardMaterial
           color={color}
           emissive={emissive}
-          emissiveIntensity={emissive === '#000000' ? 0 : 0.75}
+          emissiveIntensity={emissive === '#000000' ? 0 : 0.78}
           metalness={0.65}
           roughness={0.28}
         />
       </mesh>
+      {animatedPulse && (
+        <mesh ref={pulseRef} position={position}>
+          <sphereGeometry args={[radius * 2.55, 14, 14]} />
+          <meshStandardMaterial
+            color="#FFFFFF"
+            emissive={color}
+            emissiveIntensity={1.65}
+            metalness={0.2}
+            roughness={0.12}
+          />
+        </mesh>
+      )}
       {withArrowHead && (
         <mesh position={arrowPos} quaternion={quaternion}>
           <coneGeometry args={[radius * 2.9, 0.24, 10]} />
@@ -756,9 +866,92 @@ const Queue3DScene: React.FC<{ step: QueueStep }> = ({ step }) => {
 };
 
 // =========================================================================
-// 6. 3D BINARY SEARCH TREE VISUALIZER
+// 6. 3D BINARY SEARCH TREE VISUALIZER (WITH SMOOTH DAMPED NODE ANIMATION)
 // =========================================================================
-const Bst3DScene: React.FC<{ step: BstStep; bstRoot: BstNode | null }> = ({ step, bstRoot }) => {
+const BstNode3D: React.FC<{
+  value: number;
+  pos: { x: number; y: number; z: number };
+  index: number;
+  isFound: boolean;
+  isActive: boolean;
+  isVisited: boolean;
+  isSoftwareGl: boolean;
+}> = ({ value, pos, index, isFound, isActive, isVisited, isSoftwareGl }) => {
+  const groupRef = useRef<THREE.Group>(null);
+  const coreRef = useRef<THREE.Mesh>(null);
+  const haloRef = useRef<THREE.Mesh>(null);
+
+  const color = isFound
+    ? '#10B981'
+    : isActive
+      ? '#F59E0B'
+      : isVisited
+        ? '#3B82F6'
+        : '#1C2C46';
+  const emissive = isFound
+    ? '#059669'
+    : isActive
+      ? '#D97706'
+      : isVisited
+        ? '#1D4ED8'
+        : '#0F172A';
+  const targetScale = isFound ? 1.18 : isActive ? 1.15 : isVisited ? 1.04 : 1.0;
+
+  useFrame((state, delta) => {
+    if (isSoftwareGl) return;
+    const dt = Math.min(delta, 0.05);
+    const t = state.clock.elapsedTime;
+    if (groupRef.current) {
+      const bob = Math.sin(t * 1.7 + index * 0.85) * 0.045;
+      groupRef.current.position.y = pos.y + bob;
+      const nextS = THREE.MathUtils.damp(groupRef.current.scale.x, targetScale, 8, dt);
+      groupRef.current.scale.setScalar(nextS);
+    }
+    if (coreRef.current) {
+      coreRef.current.rotation.y += dt * (isActive || isFound ? 1.15 : 0.35);
+    }
+    if (haloRef.current) {
+      haloRef.current.rotation.z -= dt * 1.5;
+    }
+  });
+
+  return (
+    <group ref={groupRef} position={[pos.x, pos.y, pos.z]}>
+      <mesh ref={coreRef}>
+        <icosahedronGeometry args={[0.38, 1]} />
+        <meshStandardMaterial
+          color={color}
+          emissive={emissive}
+          emissiveIntensity={isFound || isActive ? 0.82 : isVisited ? 0.44 : 0.14}
+          metalness={0.62}
+          roughness={0.22}
+        />
+      </mesh>
+      {(isActive || isFound) && (
+        <mesh ref={haloRef} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.55, 0.036, 10, 32]} />
+          <meshStandardMaterial
+            color={isFound ? '#6EE7B7' : '#FDE68A'}
+            emissive={isFound ? '#10B981' : '#F59E0B'}
+            emissiveIntensity={0.95}
+          />
+        </mesh>
+      )}
+      <LabelSprite
+        text={String(value)}
+        position={[0, 0.04, 0.48]}
+        scale={[0.58, 0.3, 1]}
+        border={isFound ? '#6EE7B7' : isActive ? '#FDE68A' : '#38BDF8'}
+      />
+    </group>
+  );
+};
+
+const Bst3DScene: React.FC<{ step: BstStep; bstRoot: BstNode | null; isSoftwareGl: boolean }> = ({
+  step,
+  bstRoot,
+  isSoftwareGl,
+}) => {
   const nodes = useMemo(() => computeBst3DLayout(bstRoot), [bstRoot]);
   const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
 
@@ -777,72 +970,161 @@ const Bst3DScene: React.FC<{ step: BstStep; bstRoot: BstNode | null }> = ({ step
             color={active ? '#22D3EE' : '#2C4164'}
             emissive={active ? '#0284C7' : '#000000'}
             radius={active ? 0.052 : 0.03}
+            animatedPulse={active}
+            pulseSpeed={1.3}
+            isSoftwareGl={isSoftwareGl}
           />
         );
       })}
 
-      {nodes.map((n) => {
-        const isFound = step.foundId === n.id;
-        const isActive = step.activeNodeId === n.id;
-        const isVisited = step.visitedIds.includes(n.id);
-        const color = isFound
-          ? '#10B981'
-          : isActive
-            ? '#F59E0B'
-            : isVisited
-              ? '#3B82F6'
-              : '#1C2C46';
-        const emissive = isFound
-          ? '#059669'
-          : isActive
-            ? '#D97706'
-            : isVisited
-              ? '#1D4ED8'
-              : '#0F172A';
-        return (
-          <group key={n.id} position={[n.pos.x, n.pos.y, n.pos.z]}>
-            <mesh>
-              <icosahedronGeometry args={[0.38, 1]} />
-              <meshStandardMaterial
-                color={color}
-                emissive={emissive}
-                emissiveIntensity={isFound || isActive ? 0.78 : isVisited ? 0.42 : 0.12}
-                metalness={0.62}
-                roughness={0.22}
-              />
-            </mesh>
-            {(isActive || isFound) && (
-              <mesh rotation={[Math.PI / 2, 0, 0]}>
-                <torusGeometry args={[0.54, 0.035, 10, 32]} />
-                <meshStandardMaterial
-                  color={isFound ? '#6EE7B7' : '#FDE68A'}
-                  emissive={isFound ? '#10B981' : '#F59E0B'}
-                  emissiveIntensity={0.95}
-                />
-              </mesh>
-            )}
-            <LabelSprite
-              text={String(n.value)}
-              position={[0, 0.04, 0.48]}
-              scale={[0.58, 0.3, 1]}
-              border={isFound ? '#6EE7B7' : isActive ? '#FDE68A' : '#38BDF8'}
-            />
-          </group>
-        );
-      })}
+      {nodes.map((n, idx) => (
+        <BstNode3D
+          key={n.id}
+          value={n.value}
+          pos={n.pos}
+          index={idx}
+          isFound={step.foundId === n.id}
+          isActive={step.activeNodeId === n.id}
+          isVisited={step.visitedIds.includes(n.id)}
+          isSoftwareGl={isSoftwareGl}
+        />
+      ))}
     </group>
   );
 };
 
 // =========================================================================
-// 7. 3D GRAPH (BFS / DFS / DIJKSTRA) VISUALIZER
+// 7. 3D GRAPH (BFS / DFS / DIJKSTRA) VISUALIZER WITH LIVE MOTION & RANDOM GRAPH SYNC
 // =========================================================================
-const Graph3DScene: React.FC<{ algoId: 'bfs' | 'dfs' | 'dijkstra'; step: GraphStep | DijkstraStep }> = ({
-  algoId,
-  step,
+const GraphNode3D: React.FC<{
+  label: string;
+  pos: { x: number; y: number; z: number };
+  index: number;
+  isCur: boolean;
+  isSettled: boolean;
+  isRelaxed: boolean;
+  isVisited: boolean;
+  inFrontier: boolean;
+  isDijkstra: boolean;
+  isSoftwareGl: boolean;
+}> = ({
+  label,
+  pos,
+  index,
+  isCur,
+  isSettled,
+  isRelaxed,
+  isVisited,
+  inFrontier,
+  isDijkstra,
+  isSoftwareGl,
 }) => {
+  const groupRef = useRef<THREE.Group>(null);
+  const coreRef = useRef<THREE.Mesh>(null);
+  const ringRef = useRef<THREE.Mesh>(null);
+  const outerRingRef = useRef<THREE.Mesh>(null);
+
+  const color = isCur
+    ? '#F59E0B'
+    : isSettled
+      ? '#10B981'
+      : isRelaxed || inFrontier
+        ? '#06B6D4'
+        : isVisited
+          ? '#3B82F6'
+          : '#1B2C47';
+  const emissive = isCur
+    ? '#D97706'
+    : isSettled
+      ? '#059669'
+      : isRelaxed || inFrontier
+        ? '#0891B2'
+        : isVisited
+          ? '#1D4ED8'
+          : '#0F172A';
+  const targetScale = isCur ? 1.18 : isSettled || isRelaxed || inFrontier ? 1.07 : isVisited ? 1.03 : 1.0;
+
+  useFrame((state, delta) => {
+    if (isSoftwareGl) return;
+    const dt = Math.min(delta, 0.05);
+    const t = state.clock.elapsedTime;
+    if (groupRef.current) {
+      const levitation = Math.sin(t * 1.65 + index * 0.92) * 0.065;
+      const activeLift = isCur ? 0.14 : 0;
+      const targetY = pos.y + levitation + activeLift;
+      groupRef.current.position.x = THREE.MathUtils.damp(groupRef.current.position.x, pos.x, 7, dt);
+      groupRef.current.position.y = THREE.MathUtils.damp(groupRef.current.position.y, targetY, 7, dt);
+      groupRef.current.position.z = THREE.MathUtils.damp(groupRef.current.position.z, pos.z, 7, dt);
+      const nextS = THREE.MathUtils.damp(groupRef.current.scale.x, targetScale, 8, dt);
+      groupRef.current.scale.setScalar(nextS);
+    }
+    if (coreRef.current) {
+      coreRef.current.rotation.y += dt * (isCur ? 1.55 : isVisited || inFrontier ? 0.65 : 0.28);
+      coreRef.current.rotation.x = Math.sin(t * 0.9 + index) * 0.12;
+    }
+    if (ringRef.current) {
+      ringRef.current.rotation.z += dt * (isCur ? 1.8 : 0.48);
+    }
+    if (outerRingRef.current) {
+      outerRingRef.current.rotation.x = Math.PI / 3 + Math.sin(t * 1.1 + index) * 0.25;
+      outerRingRef.current.rotation.y -= dt * 1.35;
+    }
+  });
+
+  return (
+    <group ref={groupRef} position={[pos.x, pos.y, pos.z]}>
+      <mesh ref={coreRef}>
+        <octahedronGeometry args={[0.42, 1]} />
+        <meshStandardMaterial
+          color={color}
+          emissive={emissive}
+          emissiveIntensity={isCur || isSettled || isRelaxed ? 0.78 : isVisited ? 0.4 : 0.14}
+          metalness={0.65}
+          roughness={0.22}
+        />
+      </mesh>
+      <mesh ref={ringRef} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.56, 0.026, 10, 32]} />
+        <meshStandardMaterial
+          color={isCur ? '#FDE68A' : isSettled ? '#6EE7B7' : '#38BDF8'}
+          emissive={emissive}
+          emissiveIntensity={isCur || isSettled ? 0.9 : 0.28}
+          metalness={0.82}
+          roughness={0.18}
+        />
+      </mesh>
+      {isCur && (
+        <mesh ref={outerRingRef} rotation={[Math.PI / 3, 0, 0]}>
+          <torusGeometry args={[0.7, 0.018, 8, 36]} />
+          <meshStandardMaterial
+            color="#FDE68A"
+            emissive="#F59E0B"
+            emissiveIntensity={0.95}
+            metalness={0.85}
+            roughness={0.16}
+          />
+        </mesh>
+      )}
+      <LabelSprite
+        text={label}
+        position={[0, 0.72, 0]}
+        scale={[isDijkstra ? 0.84 : 0.56, 0.32, 1]}
+        border={isCur ? '#FDE68A' : isSettled ? '#6EE7B7' : '#38BDF8'}
+      />
+    </group>
+  );
+};
+
+const Graph3DScene: React.FC<{
+  algoId: 'bfs' | 'dfs' | 'dijkstra';
+  step: GraphStep | DijkstraStep;
+  graphData?: GraphData;
+  playbackSpeedMs?: number;
+  isSoftwareGl: boolean;
+}> = ({ algoId, step, graphData, playbackSpeedMs = 550, isSoftwareGl }) => {
   const isDijkstra = algoId === 'dijkstra';
-  const rawNodes = isDijkstra ? WEIGHTED_GRAPH_NODES : SAMPLE_GRAPH_NODES;
+  const rawNodes = isDijkstra ? WEIGHTED_GRAPH_NODES : (graphData?.nodes ?? SAMPLE_GRAPH_NODES);
+  const pulseSpeed = Math.min(3.4, Math.max(0.7, 780 / Math.max(120, playbackSpeedMs)));
 
   const nodes3D = useMemo(
     () =>
@@ -856,10 +1138,20 @@ const Graph3DScene: React.FC<{ algoId: 'bfs' | 'dfs' | 'dijkstra'; step: GraphSt
 
   const edges = isDijkstra
     ? WEIGHTED_GRAPH_EDGES
-    : SAMPLE_GRAPH_EDGES.map((e) => ({ ...e, weight: null as number | null }));
+    : (graphData?.edges ?? SAMPLE_GRAPH_EDGES).map((e) => ({ ...e, weight: null as number | null }));
 
   const dij = isDijkstra ? (step as DijkstraStep) : null;
   const trav = !isDijkstra ? (step as GraphStep) : null;
+
+  const traversedSet = useMemo(() => {
+    const set = new Set<string>();
+    if (trav?.traversedEdges) {
+      for (const [u, v] of trav.traversedEdges) {
+        set.add(getUndirectedEdgeKey(u, v));
+      }
+    }
+    return set;
+  }, [trav?.traversedEdges]);
 
   return (
     <group position={[0, -0.65, 0]}>
@@ -869,11 +1161,12 @@ const Graph3DScene: React.FC<{ algoId: 'bfs' | 'dfs' | 'dijkstra'; step: GraphSt
         if (!a || !b) return null;
         const activeEdge = isDijkstra ? dij!.activeEdge : trav!.activeEdge;
         const isAct =
-          activeEdge &&
-          ((activeEdge[0] === e.from && activeEdge[1] === e.to) ||
-            (activeEdge[1] === e.from && activeEdge[0] === e.to));
-        const isTree =
-          isDijkstra && (dij!.previous[e.to] === e.from || dij!.previous[e.from] === e.to);
+          Boolean(activeEdge) &&
+          ((activeEdge![0] === e.from && activeEdge![1] === e.to) ||
+            (activeEdge![1] === e.from && activeEdge![0] === e.to));
+        const isTree = isDijkstra
+          ? dij!.previous[e.to] === e.from || dij!.previous[e.from] === e.to
+          : traversedSet.has(getUndirectedEdgeKey(e.from, e.to));
 
         const mx = (a.pos.x + b.pos.x) / 2;
         const my = (a.pos.y + b.pos.y) / 2 + 0.16;
@@ -884,9 +1177,12 @@ const Graph3DScene: React.FC<{ algoId: 'bfs' | 'dfs' | 'dijkstra'; step: GraphSt
             <EdgeBeam3D
               from={[a.pos.x, a.pos.y, a.pos.z]}
               to={[b.pos.x, b.pos.y, b.pos.z]}
-              color={isAct ? '#F59E0B' : isTree ? '#22D3EE' : '#2C4266'}
+              color={isAct ? '#F59E0B' : isTree ? '#38BDF8' : '#2C4266'}
               emissive={isAct ? '#D97706' : isTree ? '#0284C7' : '#000000'}
               radius={isAct ? 0.055 : isTree ? 0.044 : 0.026}
+              animatedPulse={isAct}
+              pulseSpeed={pulseSpeed}
+              isSoftwareGl={isSoftwareGl}
             />
             {e.weight !== null && (
               <LabelSprite
@@ -901,32 +1197,12 @@ const Graph3DScene: React.FC<{ algoId: 'bfs' | 'dfs' | 'dijkstra'; step: GraphSt
         );
       })}
 
-      {nodes3D.map((n) => {
+      {nodes3D.map((n, idx) => {
         const isCur = isDijkstra ? dij!.current === n.id : trav!.current === n.id;
         const isSettled = isDijkstra ? dij!.settled.includes(n.id) : false;
         const isRelaxed = isDijkstra ? dij!.relaxedNode === n.id : false;
         const isVisited = !isDijkstra ? trav!.visited.includes(n.id) : false;
         const inFrontier = !isDijkstra ? trav!.frontier.includes(n.id) : false;
-
-        const color = isCur
-          ? '#F59E0B'
-          : isSettled
-            ? '#10B981'
-            : isRelaxed || inFrontier
-              ? '#06B6D4'
-              : isVisited
-                ? '#3B82F6'
-                : '#1B2C47';
-        const emissive = isCur
-          ? '#D97706'
-          : isSettled
-            ? '#059669'
-            : isRelaxed || inFrontier
-              ? '#0891B2'
-              : isVisited
-                ? '#1D4ED8'
-                : '#0F172A';
-
         const distVal = isDijkstra ? dij!.distances[n.id] : null;
         const label =
           isDijkstra && distVal !== null
@@ -934,34 +1210,19 @@ const Graph3DScene: React.FC<{ algoId: 'bfs' | 'dfs' | 'dijkstra'; step: GraphSt
             : n.id;
 
         return (
-          <group key={n.id} position={[n.pos.x, n.pos.y, n.pos.z]}>
-            <mesh>
-              <octahedronGeometry args={[0.42, 1]} />
-              <meshStandardMaterial
-                color={color}
-                emissive={emissive}
-                emissiveIntensity={isCur || isSettled || isRelaxed ? 0.72 : isVisited ? 0.38 : 0.14}
-                metalness={0.65}
-                roughness={0.22}
-              />
-            </mesh>
-            <mesh rotation={[Math.PI / 2, 0, 0]}>
-              <torusGeometry args={[0.56, 0.025, 10, 32]} />
-              <meshStandardMaterial
-                color={isCur ? '#FDE68A' : isSettled ? '#6EE7B7' : '#38BDF8'}
-                emissive={emissive}
-                emissiveIntensity={isCur || isSettled ? 0.85 : 0.25}
-                metalness={0.8}
-                roughness={0.2}
-              />
-            </mesh>
-            <LabelSprite
-              text={label}
-              position={[0, 0.68, 0]}
-              scale={[isDijkstra ? 0.84 : 0.56, 0.32, 1]}
-              border={isCur ? '#FDE68A' : isSettled ? '#6EE7B7' : '#38BDF8'}
-            />
-          </group>
+          <GraphNode3D
+            key={n.id}
+            label={label}
+            pos={n.pos}
+            index={idx}
+            isCur={isCur}
+            isSettled={isSettled}
+            isRelaxed={isRelaxed}
+            isVisited={isVisited}
+            inFrontier={inFrontier}
+            isDijkstra={isDijkstra}
+            isSoftwareGl={isSoftwareGl}
+          />
         );
       })}
     </group>
@@ -1107,6 +1368,8 @@ interface Visualizer3DStageProps {
   step: unknown;
   bstRoot: BstNode | null;
   stepIdx: number;
+  graphData?: GraphData;
+  playbackSpeedMs?: number;
 }
 
 export const Visualizer3DStage: React.FC<Visualizer3DStageProps> = ({
@@ -1114,9 +1377,12 @@ export const Visualizer3DStage: React.FC<Visualizer3DStageProps> = ({
   step,
   bstRoot,
   stepIdx,
+  graphData,
+  playbackSpeedMs,
 }) => {
   const [{ supported, isSoftwareGl }] = useState(() => detectWebGLCapabilities());
   const [contextLost, setContextLost] = useState(false);
+  const userDraggingRef = useRef(false);
 
   const cameraPreset = useMemo<{
     pos: [number, number, number];
@@ -1143,12 +1409,12 @@ export const Visualizer3DStage: React.FC<Visualizer3DStageProps> = ({
         <div className="text-[11px] font-mono text-amber-300 px-3 py-1.5 rounded bg-[#131A26] border border-[#24324A]">
           WebGL 3D rendering is unavailable on this device — showing interactive 2D schematic view.
         </div>
-        <VisualizerStage algoId={algoId} step={step} bstRoot={bstRoot} />
+        <VisualizerStage algoId={algoId} step={step} bstRoot={bstRoot} graphData={graphData} />
       </div>
     );
   }
 
-  const triggerKey = `${algoId}-${stepIdx}`;
+  const triggerKey = `${algoId}-${stepIdx}-${graphData?.id ?? 'default'}`;
 
   return (
     <div
@@ -1182,6 +1448,11 @@ export const Visualizer3DStage: React.FC<Visualizer3DStageProps> = ({
 
         <VisualizerStudioEnv />
         <DemandSyncDriver triggerKey={triggerKey} isSoftwareGl={isSoftwareGl} />
+        <SmoothCameraRig
+          targetPos={cameraPreset.pos}
+          isSoftwareGl={isSoftwareGl}
+          userDraggingRef={userDraggingRef}
+        />
 
         {/* Studio 3-point warm/cool cyan-blue lighting rig */}
         <hemisphereLight args={['#93C5FD', '#090E18', 0.65]} />
@@ -1189,7 +1460,7 @@ export const Visualizer3DStage: React.FC<Visualizer3DStageProps> = ({
         <directionalLight position={[-7, 4, 5]} intensity={1.55} color="#38BDF8" />
         <directionalLight position={[0, -2, -7]} intensity={1.35} color="#6366F1" />
 
-        <StudioStageFloor />
+        <StudioStageFloor isSoftwareGl={isSoftwareGl} />
 
         {(algoId === 'bubble' ||
           algoId === 'selection' ||
@@ -1204,19 +1475,27 @@ export const Visualizer3DStage: React.FC<Visualizer3DStageProps> = ({
         {algoId === 'linked-list' && <LinkedList3DScene step={step as LinkedListStep} />}
         {algoId === 'stack-parens' && <Stack3DScene step={step as StackStep} />}
         {algoId === 'queue-fifo' && <Queue3DScene step={step as QueueStep} />}
-        {algoId === 'bst' && <Bst3DScene step={step as BstStep} bstRoot={bstRoot} />}
+        {algoId === 'bst' && (
+          <Bst3DScene step={step as BstStep} bstRoot={bstRoot} isSoftwareGl={isSoftwareGl} />
+        )}
         {(algoId === 'bfs' || algoId === 'dfs' || algoId === 'dijkstra') && (
-          <Graph3DScene algoId={algoId} step={step as GraphStep | DijkstraStep} />
+          <Graph3DScene
+            algoId={algoId}
+            step={step as GraphStep | DijkstraStep}
+            graphData={graphData}
+            playbackSpeedMs={playbackSpeedMs}
+            isSoftwareGl={isSoftwareGl}
+          />
         )}
         {algoId === 'knapsack' && <Knapsack3DScene step={step as KnapsackDpStep} />}
         {algoId === 'n-queens' && <NQueens3DScene step={step as NQueensStep} />}
 
         <Sparkles
-          count={26}
+          count={28}
           scale={[11, 4.5, 8]}
           position={[0, 0.5, -1]}
           size={1.4}
-          speed={0.25}
+          speed={0.28}
           opacity={0.35}
           color="#38BDF8"
         />
@@ -1230,6 +1509,9 @@ export const Visualizer3DStage: React.FC<Visualizer3DStageProps> = ({
           maxDistance={16}
           maxPolarAngle={Math.PI * 0.48}
           minPolarAngle={Math.PI * 0.12}
+          onStart={() => {
+            userDraggingRef.current = true;
+          }}
         />
       </Canvas>
 

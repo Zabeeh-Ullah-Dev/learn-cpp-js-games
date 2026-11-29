@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Background,
   BackgroundVariant,
@@ -6,16 +6,16 @@ import {
   Handle,
   Position,
   ReactFlow,
+  useNodesInitialized,
   useNodesState,
+  useReactFlow,
   type Edge,
   type Node,
   type NodeProps,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { Compass, Crosshair, Gauge, GitBranch, Layers, X } from 'lucide-react';
+import { Compass, Crosshair, Gauge, GitBranch, Layers, RotateCcw, Shuffle, X } from 'lucide-react';
 import {
-  SAMPLE_GRAPH_EDGES,
-  SAMPLE_GRAPH_NODES,
   buildGraphAdjacency,
   generateGraphTraversalSteps,
   type GraphStep,
@@ -23,17 +23,20 @@ import {
 } from '../../dsa/visualizers';
 import {
   BASE_STEP_DELAY_MS,
+  DEFAULT_GRAPH_DATA,
   MAX_PLAYBACK_SPEED,
   MIN_PLAYBACK_SPEED,
   PLAYBACK_SPEED_STEP,
   computeGraphAnimationTimings,
   delayMsToSpeedMultiplier,
   formatPlaybackSpeed,
+  generateRandomConnectedGraph,
   getUndirectedEdgeKey,
   inspectGraphNode,
   reconstructTraversalPath,
   resolveGraphNodeState,
   speedMultiplierToDelayMs,
+  type GraphData,
   type GraphNodeState,
 } from '../../dsa/graphTraversal';
 
@@ -128,6 +131,48 @@ const GraphVertexNode: React.FC<NodeProps<GraphFlowNode>> = ({ data }) => {
 
 const NODE_TYPES = { graphVertex: GraphVertexNode };
 
+/** Smoothly re-fits React Flow viewport whenever a newly generated graph loads or container resizes */
+const GraphViewportSync: React.FC<{
+  graphId: string;
+  containerRef: React.RefObject<HTMLDivElement | null>;
+}> = ({ graphId, containerRef }) => {
+  const { fitView } = useReactFlow();
+  const nodesInitialized = useNodesInitialized();
+
+  useEffect(() => {
+    if (!nodesInitialized) return;
+    let rafId = 0;
+    const timer = window.setTimeout(() => {
+      rafId = window.requestAnimationFrame(() => {
+        fitView({ padding: 0.24, minZoom: 0.4, maxZoom: 1.0, duration: 240 });
+      });
+    }, 35);
+    return () => {
+      window.clearTimeout(timer);
+      window.cancelAnimationFrame(rafId);
+    };
+  }, [graphId, nodesInitialized, fitView]);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    let timer = 0;
+    const ro = new ResizeObserver(() => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        fitView({ padding: 0.24, minZoom: 0.4, maxZoom: 1.0, duration: 180 });
+      }, 60);
+    });
+    ro.observe(el);
+    return () => {
+      window.clearTimeout(timer);
+      ro.disconnect();
+    };
+  }, [containerRef, fitView]);
+
+  return null;
+};
+
 export interface GraphAlgorithmVisualizerProps {
   mode: GraphTraversalMode;
   step?: GraphStep;
@@ -135,6 +180,9 @@ export interface GraphAlgorithmVisualizerProps {
   onSelectStartNode?: (nodeId: string) => void;
   playbackSpeedMs?: number;
   onPlaybackSpeedChange?: (delayMs: number) => void;
+  graphData?: GraphData;
+  onGenerateRandomGraph?: () => void;
+  onResetDefaultGraph?: () => void;
 }
 
 export const GraphAlgorithmVisualizer: React.FC<GraphAlgorithmVisualizerProps> = ({
@@ -144,8 +192,34 @@ export const GraphAlgorithmVisualizer: React.FC<GraphAlgorithmVisualizerProps> =
   onSelectStartNode,
   playbackSpeedMs,
   onPlaybackSpeedChange,
+  graphData: externalGraphData,
+  onGenerateRandomGraph,
+  onResetDefaultGraph,
 }) => {
-  const adjacency = useMemo(() => buildGraphAdjacency(), []);
+  const [internalGraphData, setInternalGraphData] = useState<GraphData>(DEFAULT_GRAPH_DATA);
+  const activeGraph = externalGraphData ?? internalGraphData;
+  const isCustomGraph = activeGraph.id !== DEFAULT_GRAPH_DATA.id;
+
+  const handleGenerateRandom = () => {
+    if (onGenerateRandomGraph) {
+      onGenerateRandomGraph();
+    } else {
+      setInternalGraphData(generateRandomConnectedGraph());
+    }
+  };
+
+  const handleResetDefault = () => {
+    if (onResetDefaultGraph) {
+      onResetDefaultGraph();
+    } else {
+      setInternalGraphData(DEFAULT_GRAPH_DATA);
+    }
+  };
+
+  const adjacency = useMemo(
+    () => buildGraphAdjacency(activeGraph.nodes, activeGraph.edges),
+    [activeGraph]
+  );
 
   // Controlled or standalone playback speed state (ms per traversal step)
   const [internalSpeedMs, setInternalSpeedMs] = useState(BASE_STEP_DELAY_MS);
@@ -179,21 +253,23 @@ export const GraphAlgorithmVisualizer: React.FC<GraphAlgorithmVisualizerProps> =
 
   // Fallback internal step if rendered standalone without external step state
   const fallbackStep = useMemo(() => {
-    const generated = generateGraphTraversalSteps(mode, startNodeId);
+    const generated = generateGraphTraversalSteps(mode, startNodeId, activeGraph);
     return generated[Math.min(4, generated.length - 1)] ?? generated[0];
-  }, [mode, startNodeId]);
+  }, [mode, startNodeId, activeGraph]);
 
   const step = externalStep ?? fallbackStep;
 
   // Optional user-pinned node for inspection; defaults to active vertex or start vertex
   const [pinnedNodeId, setPinnedNodeId] = useState<string | null>(null);
 
-  // Clear pin if start vertex changes
+  // Clear pin if start vertex, mode, or graph topology changes
   useEffect(() => {
     setPinnedNodeId(null);
-  }, [startNodeId, mode]);
+  }, [startNodeId, mode, activeGraph.id]);
 
-  const inspectedNodeId = pinnedNodeId ?? step.current ?? startNodeId;
+  const safeStartId = adjacency[startNodeId] ? startNodeId : (activeGraph.nodes[0]?.id ?? 'A');
+  const candidateInspected = pinnedNodeId ?? step.current ?? safeStartId;
+  const inspectedNodeId = adjacency[candidateInspected] ? candidateInspected : safeStartId;
 
   const inspection = useMemo(
     () => inspectGraphNode(inspectedNodeId, step, adjacency),
@@ -224,32 +300,48 @@ export const GraphAlgorithmVisualizer: React.FC<GraphAlgorithmVisualizerProps> =
     ? getUndirectedEdgeKey(step.activeEdge[0], step.activeEdge[1])
     : null;
 
-  // Initial React Flow nodes scaled nicely for the canvas
-  const initialNodes = useMemo<GraphFlowNode[]>(
-    () =>
-      SAMPLE_GRAPH_NODES.map((n) => ({
+  const canvasContainerRef = useRef<HTMLDivElement | null>(null);
+
+  // Build scaled React Flow nodes for the current graph topology
+  const buildFlowNodes = (graph: GraphData): GraphFlowNode[] =>
+    graph.nodes.map((n) => {
+      const orderIdx = step.order.indexOf(n.id);
+      return {
         id: n.id,
         type: 'graphVertex',
-        position: { x: Math.round((n.x - 56) * 1.18), y: Math.round((n.y - 26) * 1.08) },
+        position: { x: Math.round((n.x - 56) * 1.12), y: Math.round((n.y - 36) * 0.94) },
         data: {
           label: n.id,
-          state: 'unvisited',
-          isStart: n.id === startNodeId,
+          state: resolveGraphNodeState(n.id, step),
+          isStart: n.id === safeStartId,
           isSelected: n.id === inspectedNodeId,
-          isOnPath: false,
-          visitOrder: null,
-          depth: null,
+          isOnPath: highlightedNodeSet.has(n.id),
+          visitOrder: orderIdx >= 0 ? orderIdx + 1 : null,
+          depth: n.id in step.depthMap ? step.depthMap[n.id] : null,
         },
-      })),
-    // Only seed initial layout once
+      };
+    });
+
+  const initialNodes = useMemo<GraphFlowNode[]>(
+    () => buildFlowNodes(activeGraph),
+    // Seed initial layout once; topology updates handled below
     // eslint-disable-next-line react-hooks/exhaustive-deps
     []
   );
 
   const [nodes, setNodes, onNodesChange] = useNodesState<GraphFlowNode>(initialNodes);
+  const lastGraphIdRef = useRef(activeGraph.id);
 
-  // Sync live step state & path highlights into existing React Flow nodes while preserving drag positions
+  // Sync live step state & path highlights; re-seed positions cleanly when graph topology changes
   useEffect(() => {
+    const topologyChanged = lastGraphIdRef.current !== activeGraph.id;
+    lastGraphIdRef.current = activeGraph.id;
+
+    if (topologyChanged) {
+      setNodes(buildFlowNodes(activeGraph));
+      return;
+    }
+
     setNodes((prev) =>
       prev.map((node) => {
         const orderIdx = step.order.indexOf(node.id);
@@ -258,7 +350,7 @@ export const GraphAlgorithmVisualizer: React.FC<GraphAlgorithmVisualizerProps> =
           data: {
             label: node.id,
             state: resolveGraphNodeState(node.id, step),
-            isStart: node.id === startNodeId,
+            isStart: node.id === safeStartId,
             isSelected: node.id === inspectedNodeId,
             isOnPath: highlightedNodeSet.has(node.id),
             visitOrder: orderIdx >= 0 ? orderIdx + 1 : null,
@@ -267,12 +359,13 @@ export const GraphAlgorithmVisualizer: React.FC<GraphAlgorithmVisualizerProps> =
         };
       })
     );
-  }, [setNodes, step, startNodeId, inspectedNodeId, highlightedNodeSet]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setNodes, activeGraph, step, safeStartId, inspectedNodeId, highlightedNodeSet]);
 
   // Compute live React Flow edges with real-time path & discovery highlighting
   const edges = useMemo<Edge[]>(
     () =>
-      SAMPLE_GRAPH_EDGES.map((e) => {
+      activeGraph.edges.map((e) => {
         const key = getUndirectedEdgeKey(e.from, e.to);
         const isActive = activeEdgeKey === key;
         const isOnPath = highlightedPath.edgeKeys.has(key);
@@ -287,7 +380,7 @@ export const GraphAlgorithmVisualizer: React.FC<GraphAlgorithmVisualizerProps> =
               : 'rgba(148, 163, 184, 0.25)';
 
         return {
-          id: `${e.from}-${e.to}`,
+          id: `${activeGraph.id}-${e.from}-${e.to}`,
           source: e.from,
           target: e.to,
           type: 'straight',
@@ -299,7 +392,7 @@ export const GraphAlgorithmVisualizer: React.FC<GraphAlgorithmVisualizerProps> =
           },
         };
       }),
-    [activeEdgeKey, highlightedPath.edgeKeys, traversedEdgeSet, transitionMs]
+    [activeGraph, activeEdgeKey, highlightedPath.edgeKeys, traversedEdgeSet, transitionMs]
   );
 
   const frontierLabel = mode === 'bfs' ? 'FIFO Queue' : 'LIFO Stack';
@@ -309,8 +402,8 @@ export const GraphAlgorithmVisualizer: React.FC<GraphAlgorithmVisualizerProps> =
     <div data-testid="graph-algorithm-visualizer" className="space-y-3.5">
       {/* React Flow Interactive Node-and-Edge Canvas */}
       <div className="cv-stage-canvas rounded-xl overflow-hidden">
-        {/* Dedicated Compact Legend Strip — Never Overlaps Graph Nodes */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 border-b border-white/[0.06] bg-[#090E18]/90 font-mono text-[10px] text-slate-400">
+        {/* Dedicated Compact Legend & Random Graph Toolbar — Never Overlaps Graph Nodes */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2 border-b border-white/[0.06] bg-[#090E18]/90 font-mono text-[10px] text-slate-400">
           <div className="flex flex-wrap items-center gap-3">
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-amber-400" /> Active
@@ -325,12 +418,39 @@ export const GraphAlgorithmVisualizer: React.FC<GraphAlgorithmVisualizerProps> =
               <span className="w-2 h-2 rounded-full bg-sky-700 border border-sky-400/70" /> Frontier
             </span>
           </div>
-          <span className="hidden sm:inline text-slate-500">
-            Click node to inspect · Drag to rearrange
-          </span>
+
+          <div className="flex items-center gap-2 ml-auto">
+            <span
+              data-testid="graph-topology-stats"
+              className="hidden sm:inline text-slate-500 tabular-nums"
+            >
+              {activeGraph.nodes.length}V · {activeGraph.edges.length}E
+            </span>
+            {isCustomGraph && (
+              <button
+                type="button"
+                data-testid="reset-default-graph-btn"
+                onClick={handleResetDefault}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-medium bg-white/[0.03] border border-white/[0.08] text-slate-300 hover:text-white hover:border-white/[0.18] transition-colors cursor-pointer"
+                title="Restore default 8-node graph"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Default</span>
+              </button>
+            )}
+            <button
+              type="button"
+              data-testid="generate-random-graph-btn"
+              onClick={handleGenerateRandom}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-sky-500/15 border border-sky-400/35 text-sky-200 hover:bg-sky-500/25 hover:border-sky-300/60 hover:text-white transition-all cursor-pointer active:scale-[0.98]"
+            >
+              <Shuffle className="w-3 h-3 text-sky-300" />
+              <span>Generate Random Graph</span>
+            </button>
+          </div>
         </div>
 
-        <div className="relative h-[300px] sm:h-[325px]">
+        <div ref={canvasContainerRef} className="relative h-[300px] sm:h-[325px]">
           <ReactFlow
             nodes={nodes}
             edges={edges}
@@ -338,13 +458,14 @@ export const GraphAlgorithmVisualizer: React.FC<GraphAlgorithmVisualizerProps> =
             onNodesChange={onNodesChange}
             onNodeClick={(_, node) => setPinnedNodeId(node.id)}
             fitView
-            fitViewOptions={{ padding: 0.28 }}
-            minZoom={0.55}
+            fitViewOptions={{ padding: 0.24, minZoom: 0.4, maxZoom: 1.0 }}
+            minZoom={0.38}
             maxZoom={1.65}
             nodesConnectable={false}
             elementsSelectable={false}
             className={`cv-reactflow ${speedBucketClass}`}
           >
+            <GraphViewportSync graphId={activeGraph.id} containerRef={canvasContainerRef} />
             <Background
               variant={BackgroundVariant.Dots}
               gap={22}
@@ -372,7 +493,7 @@ export const GraphAlgorithmVisualizer: React.FC<GraphAlgorithmVisualizerProps> =
             <span>Animation Speed</span>
           </label>
 
-          <div className="flex items-center gap-2.5 flex-1 min-w-[170px]">
+          <div className="flex items-center gap-2 flex-1 min-w-[140px]">
             <span className="text-[10px] text-slate-500 tabular-nums shrink-0">
               {MIN_PLAYBACK_SPEED}x
             </span>
@@ -387,7 +508,7 @@ export const GraphAlgorithmVisualizer: React.FC<GraphAlgorithmVisualizerProps> =
               onChange={(e) => handleSpeedMultiplierChange(Number(e.target.value))}
               aria-label="BFS and DFS traversal playback speed"
               aria-valuetext={`${formatPlaybackSpeed(speedMultiplier)} (${activeSpeedMs} milliseconds per step)`}
-              className="cv-range-slider flex-1 cursor-pointer"
+              className="cv-range-slider flex-1 min-w-0 cursor-pointer"
             />
             <span className="text-[10px] text-slate-500 tabular-nums shrink-0">
               {MAX_PLAYBACK_SPEED}x

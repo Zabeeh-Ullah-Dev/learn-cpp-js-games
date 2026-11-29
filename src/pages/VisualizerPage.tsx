@@ -10,6 +10,7 @@ import {
   Pause,
   Play,
   RotateCcw,
+  Shuffle,
   SkipBack,
   SkipForward,
   Terminal,
@@ -47,6 +48,11 @@ import {
   generateQueueSteps,
   generateSelectionSortSteps,
 } from '../dsa/advancedVisualizers';
+import {
+  DEFAULT_GRAPH_DATA,
+  generateRandomConnectedGraph,
+  type GraphData,
+} from '../dsa/graphTraversal';
 import { VisualizerStage, type VisualizerAlgoId } from '../components/dsa/VisualizerStage';
 import { useCodeverseStore } from '../store/useCodeverseStore';
 
@@ -118,6 +124,7 @@ export const VisualizerPage: React.FC = () => {
   const [bstValuesInput, setBstValuesInput] = useState('50, 30, 70, 20, 40, 60, 80');
   const [bstTarget, setBstTarget] = useState('40');
   const [graphStart, setGraphStart] = useState('A');
+  const [graphData, setGraphData] = useState<GraphData>(DEFAULT_GRAPH_DATA);
   const [knapsackCap, setKnapsackCap] = useState('7');
   const [queensSize, setQueensSize] = useState('4');
 
@@ -180,7 +187,7 @@ export const VisualizerPage: React.FC = () => {
           : generateBstTraversalSteps(bstRoot, bstMode);
       case 'bfs':
       case 'dfs':
-        return generateGraphTraversalSteps(algoId, graphStart);
+        return generateGraphTraversalSteps(algoId, graphStart, graphData);
       case 'dijkstra':
         return generateDijkstraSteps(graphStart);
       case 'knapsack':
@@ -197,15 +204,16 @@ export const VisualizerPage: React.FC = () => {
     bstRoot,
     bstTarget,
     graphStart,
+    graphData,
     knapsackCap,
     queensSize,
   ]);
 
-  // Reset step index if trace shrinks
+  // Reset step index if trace shrinks or graph topology changes
   useEffect(() => {
     setStepIdx(0);
     setPlaying(false);
-  }, [algoId, steps.length]);
+  }, [algoId, steps.length, graphData.id]);
 
   // Sync default editable snippet whenever algorithm or language changes
   useEffect(() => {
@@ -239,6 +247,21 @@ export const VisualizerPage: React.FC = () => {
     setSearchParams({ algo: id });
     setStepIdx(0);
     setPlaying(false);
+  };
+
+  const handleGenerateRandomGraph = () => {
+    const nextGraph = generateRandomConnectedGraph();
+    setPlaying(false);
+    setGraphData(nextGraph);
+    setGraphStart(nextGraph.nodes[0]?.id ?? 'A');
+    setStepIdx(0);
+  };
+
+  const handleResetDefaultGraph = () => {
+    setPlaying(false);
+    setGraphData(DEFAULT_GRAPH_DATA);
+    setGraphStart('A');
+    setStepIdx(0);
   };
 
   const handleRunSandbox = () => {
@@ -634,7 +657,7 @@ export const VisualizerPage: React.FC = () => {
             )}
 
             {(algoId === 'bfs' || algoId === 'dfs' || algoId === 'dijkstra') && (
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <label className="text-xs font-mono text-slate-400" htmlFor="vis-graph-start">
                   Start Vertex:
                 </label>
@@ -644,14 +667,26 @@ export const VisualizerPage: React.FC = () => {
                   onChange={(e) => setGraphStart(e.target.value)}
                   className="px-3 py-1.5 rounded-md bg-[#090D14] border border-[#1E2A3D] font-mono text-xs text-cyan-300 cursor-pointer"
                 >
-                  {(algoId === 'dijkstra' ? ['A', 'B', 'C', 'D', 'E', 'F'] : ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']).map(
-                    (id) => (
-                      <option key={id} value={id}>
-                        Node {id}
-                      </option>
-                    )
-                  )}
+                  {(algoId === 'dijkstra'
+                    ? ['A', 'B', 'C', 'D', 'E', 'F']
+                    : graphData.nodes.map((n) => n.id)
+                  ).map((id) => (
+                    <option key={id} value={id}>
+                      Node {id}
+                    </option>
+                  ))}
                 </select>
+                {(algoId === 'bfs' || algoId === 'dfs') && viewMode === '3d' && (
+                  <button
+                    type="button"
+                    data-testid="generate-random-graph-3d-btn"
+                    onClick={handleGenerateRandomGraph}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium bg-sky-500/15 border border-sky-400/35 text-sky-200 hover:bg-sky-500/25 hover:border-sky-300/60 hover:text-white transition-all cursor-pointer active:scale-[0.98]"
+                  >
+                    <Shuffle className="w-3.5 h-3.5 text-sky-300" />
+                    <span>Random Graph</span>
+                  </button>
+                )}
               </div>
             )}
 
@@ -742,6 +777,8 @@ export const VisualizerPage: React.FC = () => {
                 step={currentStep}
                 bstRoot={bstRoot}
                 stepIdx={stepIdx}
+                graphData={graphData}
+                playbackSpeedMs={speedMs}
               />
             </Suspense>
           ) : (
@@ -757,6 +794,9 @@ export const VisualizerPage: React.FC = () => {
               }}
               playbackSpeedMs={speedMs}
               onPlaybackSpeedChange={setSpeedMs}
+              graphData={graphData}
+              onGenerateRandomGraph={handleGenerateRandomGraph}
+              onResetDefaultGraph={handleResetDefaultGraph}
             />
           )}
 
