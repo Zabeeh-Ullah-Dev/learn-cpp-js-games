@@ -1,0 +1,10 @@
+import express from 'express';
+import { requireBearerAuth } from "../middleware/authMiddleware.js";
+import { accountRateLimiter } from "../middleware/rateLimitMiddleware.js";
+import { handleGetMe, handleSyncProgress, handleUpdateProfile, } from "../controllers/accountController.js";
+export const accountRouter = express.Router();
+accountRouter.use(accountRateLimiter);
+accountRouter.use(requireBearerAuth);
+accountRouter.get('/me', handleGetMe);
+accountRouter.patch('/profile', handleUpdateProfile);
+accountRouter.put('/sync', handleSyncProgress);

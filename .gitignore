@@ -1,0 +1,27 @@
+# Environment variables & secrets (NEVER commit .env files)
+.env
+.env.local
+.env.*.local
+.env.development
+.env.production
+.env.test
+!.env.example
+
+# Dependencies & build output
+node_modules/
+dist/
+build/
+
+# Server local persistence & logs
+.data/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Editor, OS & browser automation artifacts
+.DS_Store
+Thumbs.db
+.playwright-cli/
+.vscode/*
+!.vscode/extensions.json
