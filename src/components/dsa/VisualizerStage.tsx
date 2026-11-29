@@ -2,8 +2,6 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { Crown } from 'lucide-react';
 import {
-  SAMPLE_GRAPH_EDGES,
-  SAMPLE_GRAPH_NODES,
   layoutBstNodes,
   type BinarySearchStep,
   type BstNode,
@@ -21,6 +19,7 @@ import {
   type QueueStep,
   type StackStep,
 } from '../../dsa/advancedVisualizers';
+import { GraphAlgorithmVisualizer } from './GraphAlgorithmVisualizer';
 
 export type VisualizerAlgoId =
   | 'bubble'
@@ -44,9 +43,17 @@ interface VisualizerStageProps {
   algoId: VisualizerAlgoId;
   step: unknown;
   bstRoot: BstNode | null;
+  startNodeId?: string;
+  onSelectStartNode?: (nodeId: string) => void;
 }
 
-export const VisualizerStage: React.FC<VisualizerStageProps> = ({ algoId, step, bstRoot }) => {
+export const VisualizerStage: React.FC<VisualizerStageProps> = ({
+  algoId,
+  step,
+  bstRoot,
+  startNodeId,
+  onSelectStartNode,
+}) => {
   // 1) SORTING ALGORITHMS (Bubble, Selection, Insertion, Merge, Quick, Heap)
   if (
     algoId === 'bubble' ||
@@ -428,85 +435,15 @@ export const VisualizerStage: React.FC<VisualizerStageProps> = ({ algoId, step, 
     );
   }
 
-  // 6) GRAPH BFS / DFS
+  // 6) GRAPH BFS / DFS — Powered by React Flow (GraphAlgorithmVisualizer)
   if (algoId === 'bfs' || algoId === 'dfs') {
-    const s = step as GraphStep;
-    const byId = new Map(SAMPLE_GRAPH_NODES.map((n) => [n.id, n]));
     return (
-      <div data-testid="visualizer-2d-stage" className="space-y-3">
-        <div className="cv-stage-canvas rounded-xl p-4 overflow-x-auto">
-          <svg viewBox="0 0 580 300" className="w-full h-72 min-w-[440px]">
-            <defs>
-              <filter id="graph-glow" x="-40%" y="-40%" width="180%" height="180%">
-                <feGaussianBlur stdDeviation="4.5" result="blur" />
-                <feMerge>
-                  <feMergeNode in="blur" />
-                  <feMergeNode in="SourceGraphic" />
-                </feMerge>
-              </filter>
-            </defs>
-            {SAMPLE_GRAPH_EDGES.map((e) => {
-              const a = byId.get(e.from)!;
-              const b = byId.get(e.to)!;
-              const isAct =
-                s.activeEdge &&
-                ((s.activeEdge[0] === e.from && s.activeEdge[1] === e.to) ||
-                  (s.activeEdge[1] === e.from && s.activeEdge[0] === e.to));
-              return (
-                <line
-                  key={`${e.from}-${e.to}`}
-                  x1={a.x}
-                  y1={a.y}
-                  x2={b.x}
-                  y2={b.y}
-                  stroke={isAct ? '#38BDF8' : 'rgba(148,163,184,0.22)'}
-                  strokeWidth={isAct ? 3.2 : 1.7}
-                />
-              );
-            })}
-            {SAMPLE_GRAPH_NODES.map((n) => {
-              const isCur = s.current === n.id;
-              const isVis = s.visited.includes(n.id);
-              const inFrontier = s.frontier.includes(n.id);
-              const fill = isCur
-                ? '#D97706'
-                : isVis
-                  ? '#2563EB'
-                  : inFrontier
-                    ? '#0284C7'
-                    : '#111827';
-              const stroke = isCur
-                ? '#FDE68A'
-                : isVis
-                  ? '#93C5FD'
-                  : inFrontier
-                    ? '#7DD3FC'
-                    : 'rgba(148,163,184,0.34)';
-              return (
-                <g key={n.id} filter={isCur ? 'url(#graph-glow)' : undefined}>
-                  <circle cx={n.x} cy={n.y} r={22} fill={fill} stroke={stroke} strokeWidth={2.2} />
-                  <text
-                    x={n.x}
-                    y={n.y + 5}
-                    textAnchor="middle"
-                    className="font-mono text-sm font-bold fill-white"
-                  >
-                    {n.id}
-                  </text>
-                </g>
-              );
-            })}
-          </svg>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 font-mono text-xs">
-          <div className="px-3.5 py-2.5 rounded-lg cv-inset text-sky-300">
-            {algoId === 'bfs' ? 'Queue' : 'Stack'}: [{s.frontier.join(', ')}]
-          </div>
-          <div className="px-3.5 py-2.5 rounded-lg cv-inset text-emerald-300">
-            Order: [{s.order.join(' → ')}]
-          </div>
-        </div>
-      </div>
+      <GraphAlgorithmVisualizer
+        mode={algoId}
+        step={step as GraphStep}
+        startNodeId={startNodeId}
+        onSelectStartNode={onSelectStartNode}
+      />
     );
   }
 

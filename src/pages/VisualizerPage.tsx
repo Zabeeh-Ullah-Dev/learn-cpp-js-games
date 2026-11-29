@@ -745,7 +745,17 @@ export const VisualizerPage: React.FC = () => {
               />
             </Suspense>
           ) : (
-            <VisualizerStage algoId={algoId} step={currentStep} bstRoot={bstRoot} />
+            <VisualizerStage
+              algoId={algoId}
+              step={currentStep}
+              bstRoot={bstRoot}
+              startNodeId={graphStart}
+              onSelectStartNode={(id) => {
+                setPlaying(false);
+                setGraphStart(id);
+                setStepIdx(0);
+              }}
+            />
           )}
 
           {/* Plain-English Step Explanation */}

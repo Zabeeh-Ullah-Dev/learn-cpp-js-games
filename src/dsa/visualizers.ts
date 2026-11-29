@@ -83,6 +83,9 @@ export interface GraphStep {
   frontier: string[];
   activeEdge: [string, string] | null;
   order: string[];
+  parentMap: Record<string, string | null>;
+  depthMap: Record<string, number>;
+  traversedEdges: [string, string][];
   activeLine: number;
   stateLabel: string;
   note: string;
@@ -1163,6 +1166,9 @@ export function generateGraphTraversalSteps(
     const visited = new Set<string>([start]);
     const queue: string[] = [start];
     const order: string[] = [];
+    const parentMap: Record<string, string | null> = { [start]: null };
+    const depthMap: Record<string, number> = { [start]: 0 };
+    const traversedEdges: [string, string][] = [];
 
     steps.push({
       current: null,
@@ -1170,6 +1176,9 @@ export function generateGraphTraversalSteps(
       frontier: [...queue],
       activeEdge: null,
       order: [],
+      parentMap: { ...parentMap },
+      depthMap: { ...depthMap },
+      traversedEdges: [...traversedEdges],
       activeLine: 0,
       stateLabel: 'Enqueued',
       note: `Enqueue start node ${start} into FIFO queue and mark visited.`,
@@ -1185,6 +1194,9 @@ export function generateGraphTraversalSteps(
         frontier: [...queue],
         activeEdge: null,
         order: [...order],
+        parentMap: { ...parentMap },
+        depthMap: { ...depthMap },
+        traversedEdges: [...traversedEdges],
         activeLine: 2,
         stateLabel: 'Dequeue',
         note: `Dequeued ${u}. Exploring unvisited neighbors [${adj[u].join(', ')}].`,
@@ -1194,12 +1206,18 @@ export function generateGraphTraversalSteps(
         if (!visited.has(v)) {
           visited.add(v);
           queue.push(v);
+          parentMap[v] = u;
+          depthMap[v] = (depthMap[u] ?? 0) + 1;
+          traversedEdges.push([u, v]);
           steps.push({
             current: u,
             visited: Array.from(visited),
             frontier: [...queue],
             activeEdge: [u, v],
             order: [...order],
+            parentMap: { ...parentMap },
+            depthMap: { ...depthMap },
+            traversedEdges: [...traversedEdges],
             activeLine: 5,
             stateLabel: 'Discover',
             note: `Discovered ${v} via edge ${u}–${v}; appended ${v} to queue.`,
@@ -1214,6 +1232,9 @@ export function generateGraphTraversalSteps(
       frontier: [],
       activeEdge: null,
       order: [...order],
+      parentMap: { ...parentMap },
+      depthMap: { ...depthMap },
+      traversedEdges: [...traversedEdges],
       activeLine: 8,
       stateLabel: 'Complete',
       note: `BFS complete! Layer-by-layer order: ${order.join(' → ')}.`,
@@ -1222,9 +1243,13 @@ export function generateGraphTraversalSteps(
     return steps;
   }
 
-  // DFS (iterative stack)
+  // DFS (iterative stack with discovery parent tracking)
   const visited = new Set<string>();
   const stack: string[] = [start];
+  const pendingParent: Record<string, string | null> = { [start]: null };
+  const parentMap: Record<string, string | null> = { [start]: null };
+  const depthMap: Record<string, number> = { [start]: 0 };
+  const traversedEdges: [string, string][] = [];
   const order: string[] = [];
 
   steps.push({
@@ -1233,6 +1258,9 @@ export function generateGraphTraversalSteps(
     frontier: [...stack],
     activeEdge: null,
     order: [],
+    parentMap: { ...parentMap },
+    depthMap: { ...depthMap },
+    traversedEdges: [...traversedEdges],
     activeLine: 0,
     stateLabel: 'Pushed',
     note: `Push start node ${start} onto LIFO stack.`,
@@ -1244,27 +1272,44 @@ export function generateGraphTraversalSteps(
     visited.add(u);
     order.push(u);
 
+    const discoveredFrom = pendingParent[u] ?? null;
+    parentMap[u] = discoveredFrom;
+    depthMap[u] = discoveredFrom === null ? 0 : (depthMap[discoveredFrom] ?? 0) + 1;
+    if (discoveredFrom !== null) {
+      traversedEdges.push([discoveredFrom, u]);
+    }
+
     steps.push({
       current: u,
       visited: Array.from(visited),
       frontier: [...stack],
-      activeEdge: null,
+      activeEdge: discoveredFrom ? [discoveredFrom, u] : null,
       order: [...order],
+      parentMap: { ...parentMap },
+      depthMap: { ...depthMap },
+      traversedEdges: [...traversedEdges],
       activeLine: 4,
       stateLabel: 'Pop & Visit',
-      note: `Popped ${u} from stack and marked visited.`,
+      note:
+        discoveredFrom !== null
+          ? `Popped ${u} (from ${discoveredFrom}) and marked visited.`
+          : `Popped start node ${u} from stack and marked visited.`,
     });
 
     const neighbors = [...adj[u]].reverse();
     for (const v of neighbors) {
       if (!visited.has(v)) {
         stack.push(v);
+        pendingParent[v] = u;
         steps.push({
           current: u,
           visited: Array.from(visited),
           frontier: [...stack],
           activeEdge: [u, v],
           order: [...order],
+          parentMap: { ...parentMap },
+          depthMap: { ...depthMap },
+          traversedEdges: [...traversedEdges],
           activeLine: 6,
           stateLabel: 'Push Neighbor',
           note: `Pushed unvisited neighbor ${v} via edge ${u}–${v} onto stack.`,
@@ -1279,6 +1324,9 @@ export function generateGraphTraversalSteps(
     frontier: [],
     activeEdge: null,
     order: [...order],
+    parentMap: { ...parentMap },
+    depthMap: { ...depthMap },
+    traversedEdges: [...traversedEdges],
     activeLine: 7,
     stateLabel: 'Complete',
     note: `DFS complete! Depth-first order: ${order.join(' → ')}.`,
