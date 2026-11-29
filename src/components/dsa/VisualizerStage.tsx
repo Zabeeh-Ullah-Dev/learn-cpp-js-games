@@ -45,6 +45,8 @@ interface VisualizerStageProps {
   bstRoot: BstNode | null;
   startNodeId?: string;
   onSelectStartNode?: (nodeId: string) => void;
+  playbackSpeedMs?: number;
+  onPlaybackSpeedChange?: (delayMs: number) => void;
 }
 
 export const VisualizerStage: React.FC<VisualizerStageProps> = ({
@@ -53,6 +55,8 @@ export const VisualizerStage: React.FC<VisualizerStageProps> = ({
   bstRoot,
   startNodeId,
   onSelectStartNode,
+  playbackSpeedMs,
+  onPlaybackSpeedChange,
 }) => {
   // 1) SORTING ALGORITHMS (Bubble, Selection, Insertion, Merge, Quick, Heap)
   if (
@@ -443,6 +447,8 @@ export const VisualizerStage: React.FC<VisualizerStageProps> = ({
         step={step as GraphStep}
         startNodeId={startNodeId}
         onSelectStartNode={onSelectStartNode}
+        playbackSpeedMs={playbackSpeedMs}
+        onPlaybackSpeedChange={onPlaybackSpeedChange}
       />
     );
   }

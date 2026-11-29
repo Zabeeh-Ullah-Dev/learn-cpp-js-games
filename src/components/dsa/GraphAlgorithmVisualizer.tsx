@@ -12,7 +12,7 @@ import {
   type NodeProps,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { Compass, Crosshair, GitBranch, Layers, X } from 'lucide-react';
+import { Compass, Crosshair, Gauge, GitBranch, Layers, X } from 'lucide-react';
 import {
   SAMPLE_GRAPH_EDGES,
   SAMPLE_GRAPH_NODES,
@@ -22,10 +22,18 @@ import {
   type GraphTraversalMode,
 } from '../../dsa/visualizers';
 import {
+  BASE_STEP_DELAY_MS,
+  MAX_PLAYBACK_SPEED,
+  MIN_PLAYBACK_SPEED,
+  PLAYBACK_SPEED_STEP,
+  computeGraphAnimationTimings,
+  delayMsToSpeedMultiplier,
+  formatPlaybackSpeed,
   getUndirectedEdgeKey,
   inspectGraphNode,
   reconstructTraversalPath,
   resolveGraphNodeState,
+  speedMultiplierToDelayMs,
   type GraphNodeState,
 } from '../../dsa/graphTraversal';
 
@@ -125,6 +133,8 @@ export interface GraphAlgorithmVisualizerProps {
   step?: GraphStep;
   startNodeId?: string;
   onSelectStartNode?: (nodeId: string) => void;
+  playbackSpeedMs?: number;
+  onPlaybackSpeedChange?: (delayMs: number) => void;
 }
 
 export const GraphAlgorithmVisualizer: React.FC<GraphAlgorithmVisualizerProps> = ({
@@ -132,8 +142,40 @@ export const GraphAlgorithmVisualizer: React.FC<GraphAlgorithmVisualizerProps> =
   step: externalStep,
   startNodeId = 'A',
   onSelectStartNode,
+  playbackSpeedMs,
+  onPlaybackSpeedChange,
 }) => {
   const adjacency = useMemo(() => buildGraphAdjacency(), []);
+
+  // Controlled or standalone playback speed state (ms per traversal step)
+  const [internalSpeedMs, setInternalSpeedMs] = useState(BASE_STEP_DELAY_MS);
+  const activeSpeedMs = playbackSpeedMs ?? internalSpeedMs;
+  const speedMultiplier = useMemo(
+    () => delayMsToSpeedMultiplier(activeSpeedMs),
+    [activeSpeedMs]
+  );
+  const { transitionMs } = useMemo(
+    () => computeGraphAnimationTimings(activeSpeedMs),
+    [activeSpeedMs]
+  );
+
+  const speedBucketClass =
+    speedMultiplier >= 2.75
+      ? 'cv-rf-speed-turbo'
+      : speedMultiplier >= 1.5
+        ? 'cv-rf-speed-fast'
+        : speedMultiplier <= 0.6
+          ? 'cv-rf-speed-slow'
+          : 'cv-rf-speed-normal';
+
+  const handleSpeedMultiplierChange = (nextMultiplier: number) => {
+    const nextDelayMs = speedMultiplierToDelayMs(nextMultiplier);
+    if (onPlaybackSpeedChange) {
+      onPlaybackSpeedChange(nextDelayMs);
+    } else {
+      setInternalSpeedMs(nextDelayMs);
+    }
+  };
 
   // Fallback internal step if rendered standalone without external step state
   const fallbackStep = useMemo(() => {
@@ -253,11 +295,11 @@ export const GraphAlgorithmVisualizer: React.FC<GraphAlgorithmVisualizerProps> =
           style: {
             stroke,
             strokeWidth: isActive ? 3.4 : isOnPath ? 2.8 : isTraversed ? 2.2 : 1.5,
-            transition: 'stroke 180ms ease, stroke-width 180ms ease',
+            transition: `stroke ${transitionMs}ms ease, stroke-width ${transitionMs}ms ease`,
           },
         };
       }),
-    [activeEdgeKey, highlightedPath.edgeKeys, traversedEdgeSet]
+    [activeEdgeKey, highlightedPath.edgeKeys, traversedEdgeSet, transitionMs]
   );
 
   const frontierLabel = mode === 'bfs' ? 'FIFO Queue' : 'LIFO Stack';
@@ -301,7 +343,7 @@ export const GraphAlgorithmVisualizer: React.FC<GraphAlgorithmVisualizerProps> =
             maxZoom={1.65}
             nodesConnectable={false}
             elementsSelectable={false}
-            className="cv-reactflow"
+            className={`cv-reactflow ${speedBucketClass}`}
           >
             <Background
               variant={BackgroundVariant.Dots}
@@ -315,6 +357,67 @@ export const GraphAlgorithmVisualizer: React.FC<GraphAlgorithmVisualizerProps> =
               className="cv-rf-controls"
             />
           </ReactFlow>
+        </div>
+
+        {/* Playback Speed Slider Bar for BFS / DFS Traversal Animations */}
+        <div
+          data-testid="graph-speed-control"
+          className="flex flex-wrap items-center gap-3 px-3.5 py-2.5 border-t border-white/[0.06] bg-[#090E18]/92 font-mono text-[11px]"
+        >
+          <label
+            htmlFor="graph-speed-slider"
+            className="inline-flex items-center gap-1.5 text-slate-400 shrink-0"
+          >
+            <Gauge className="w-3.5 h-3.5 text-sky-400" />
+            <span>Animation Speed</span>
+          </label>
+
+          <div className="flex items-center gap-2.5 flex-1 min-w-[170px]">
+            <span className="text-[10px] text-slate-500 tabular-nums shrink-0">
+              {MIN_PLAYBACK_SPEED}x
+            </span>
+            <input
+              id="graph-speed-slider"
+              data-testid="graph-speed-slider"
+              type="range"
+              min={MIN_PLAYBACK_SPEED}
+              max={MAX_PLAYBACK_SPEED}
+              step={PLAYBACK_SPEED_STEP}
+              value={speedMultiplier}
+              onChange={(e) => handleSpeedMultiplierChange(Number(e.target.value))}
+              aria-label="BFS and DFS traversal playback speed"
+              aria-valuetext={`${formatPlaybackSpeed(speedMultiplier)} (${activeSpeedMs} milliseconds per step)`}
+              className="cv-range-slider flex-1 cursor-pointer"
+            />
+            <span className="text-[10px] text-slate-500 tabular-nums shrink-0">
+              {MAX_PLAYBACK_SPEED}x
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <span
+              data-testid="graph-speed-readout"
+              className="px-2 py-0.5 rounded bg-sky-500/15 border border-sky-400/35 text-sky-300 font-semibold tabular-nums"
+            >
+              {formatPlaybackSpeed(speedMultiplier)}
+            </span>
+            <span
+              data-testid="graph-speed-ms"
+              className="text-[10px] text-slate-500 tabular-nums w-[46px] text-right"
+            >
+              {activeSpeedMs}ms
+            </span>
+            {speedMultiplier !== 1 && (
+              <button
+                type="button"
+                data-testid="graph-speed-reset"
+                onClick={() => handleSpeedMultiplierChange(1)}
+                className="px-1.5 py-0.5 rounded text-[10px] text-slate-400 hover:text-white bg-white/[0.04] border border-white/[0.08] transition-colors cursor-pointer"
+              >
+                1.0x
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

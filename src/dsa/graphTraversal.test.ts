@@ -2,9 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildGraphAdjacency, generateGraphTraversalSteps } from './visualizers';
 import {
+  BASE_STEP_DELAY_MS,
+  MAX_PLAYBACK_SPEED,
+  MIN_PLAYBACK_SPEED,
+  computeGraphAnimationTimings,
+  delayMsToSpeedMultiplier,
+  formatPlaybackSpeed,
   getUndirectedEdgeKey,
   inspectGraphNode,
   reconstructTraversalPath,
+  speedMultiplierToDelayMs,
 } from './graphTraversal';
 
 test('getUndirectedEdgeKey normalizes edge direction', () => {
@@ -67,3 +74,36 @@ test('inspectGraphNode returns accurate live status, neighbors, depth, and path'
   assert.equal(infoH.visitOrder, null);
   assert.deepEqual(infoH.pathFromStart, []);
 });
+
+test('playback speed conversions clamp bounds and round-trip accurately', () => {
+  assert.equal(speedMultiplierToDelayMs(1), BASE_STEP_DELAY_MS);
+  assert.equal(speedMultiplierToDelayMs(0.25), 2200);
+  assert.equal(speedMultiplierToDelayMs(2), 275);
+  assert.equal(speedMultiplierToDelayMs(4), 138);
+  // Out-of-bounds values clamp cleanly
+  assert.equal(speedMultiplierToDelayMs(0.01), speedMultiplierToDelayMs(MIN_PLAYBACK_SPEED));
+  assert.equal(speedMultiplierToDelayMs(99), speedMultiplierToDelayMs(MAX_PLAYBACK_SPEED));
+
+  // Round-trip from ms back to snapped 0.25x increments
+  assert.equal(delayMsToSpeedMultiplier(2200), 0.25);
+  assert.equal(delayMsToSpeedMultiplier(1100), 0.5);
+  assert.equal(delayMsToSpeedMultiplier(550), 1);
+  assert.equal(delayMsToSpeedMultiplier(275), 2);
+  assert.equal(delayMsToSpeedMultiplier(138), 4);
+
+  assert.equal(formatPlaybackSpeed(0.25), '0.25x');
+  assert.equal(formatPlaybackSpeed(1), '1.0x');
+  assert.equal(formatPlaybackSpeed(2.5), '2.5x');
+});
+
+test('computeGraphAnimationTimings scales transitions monotonically with delayMs', () => {
+  const fast = computeGraphAnimationTimings(138);
+  const normal = computeGraphAnimationTimings(550);
+  const slow = computeGraphAnimationTimings(2200);
+
+  assert.ok(fast.transitionMs < normal.transitionMs);
+  assert.ok(normal.transitionMs < slow.transitionMs);
+  assert.ok(fast.dashDurationMs < normal.dashDurationMs);
+  assert.ok(normal.dashDurationMs < slow.dashDurationMs);
+});
+

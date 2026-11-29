@@ -209,6 +209,66 @@
   color: rgba(148, 163, 184, 0.65);
 }
 
+/* Speed-Scaled Animated Path Dash Flow for GraphAlgorithmVisualizer */
+.cv-rf-speed-slow .react-flow__edge.animated path {
+  animation-duration: 1.15s;
+}
+
+.cv-rf-speed-normal .react-flow__edge.animated path {
+  animation-duration: 0.55s;
+}
+
+.cv-rf-speed-fast .react-flow__edge.animated path {
+  animation-duration: 0.34s;
+}
+
+.cv-rf-speed-turbo .react-flow__edge.animated path {
+  animation-duration: 0.2s;
+}
+
+/* Refined Dark Range Slider for Traversal Playback Speed */
+.cv-range-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.2);
+  outline: none;
+}
+
+.cv-range-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #38BDF8;
+  border: 2px solid #090E18;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.65), 0 2px 8px rgba(56, 189, 248, 0.4);
+  cursor: pointer;
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+
+.cv-range-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.14);
+  background: #7DD3FC;
+}
+
+.cv-range-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: #38BDF8;
+  border: 2px solid #090E18;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.65), 0 2px 8px rgba(56, 189, 248, 0.4);
+  cursor: pointer;
+  transition: transform 140ms ease, background-color 140ms ease;
+}
+
+.cv-range-slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.35);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

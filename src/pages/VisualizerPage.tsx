@@ -80,10 +80,10 @@ const ALGO_CATALOG: AlgoCatalogEntry[] = [
 ];
 
 const SPEED_OPTIONS = [
-  { label: '0.35x Slow', ms: 1200 },
+  { label: '0.5x Slow', ms: 1100 },
   { label: '1x Normal', ms: 550 },
-  { label: '2x Fast', ms: 260 },
-  { label: '4x Turbo', ms: 110 },
+  { label: '2x Fast', ms: 275 },
+  { label: '4x Turbo', ms: 138 },
 ];
 
 function parseNumberList(raw: string, fallback: number[], maxCount = 12): number[] {
@@ -755,6 +755,8 @@ export const VisualizerPage: React.FC = () => {
                 setGraphStart(id);
                 setStepIdx(0);
               }}
+              playbackSpeedMs={speedMs}
+              onPlaybackSpeedChange={setSpeedMs}
             />
           )}
 
