@@ -1,0 +1,331 @@
+export const DSA_EXTRA_TOPIC_QUIZZES = {
+    complexity: [
+        {
+            id: 'dsa-q-comp-4',
+            question: 'What is the amortized time complexity of pushing N elements into a dynamic array that doubles capacity when full?',
+            options: ['O(n) per push', 'O(log n) per push', 'O(1) amortized per push', 'O(n^2) total'],
+            correctIndex: 2,
+            explanation: 'Total copy work across all doublings sums to 1 + 2 + 4 + ... + N < 2N, averaging O(1) per push.',
+        },
+        {
+            id: 'dsa-q-comp-5',
+            question: 'By the Master Theorem, what is the time complexity of `T(n) = 2T(n/2) + O(n)`?',
+            options: ['O(n)', 'O(n log n)', 'O(n^2)', 'O(log n)'],
+            correctIndex: 1,
+            explanation: 'Each of the log₂(n) recursion levels performs O(n) total work (as in Merge Sort), giving O(n log n).',
+        },
+    ],
+    arrays: [
+        {
+            id: 'dsa-q-arr-4',
+            question: 'When can the two-pointer technique find a pair summing to target in O(n) time and O(1) extra space?',
+            options: [
+                'Only when all values are positive',
+                'When the input array is already sorted',
+                'Only on arrays of even length',
+                'Never without a hash map',
+            ],
+            correctIndex: 1,
+            explanation: 'Sorted order guarantees moving left++ increases the sum and moving right-- decreases it.',
+        },
+        {
+            id: 'dsa-q-arr-5',
+            question: 'What invariant does Kadane’s Algorithm maintain at each index `i`?',
+            options: [
+                'The global minimum element seen so far',
+                'The maximum subarray sum ending strictly at index `i`',
+                'The prefix sum from 0 to `i`',
+                'The sorted order of elements up to `i`',
+            ],
+            correctIndex: 1,
+            explanation: 'At each step, `cur = max(nums[i], cur + nums[i])` tracks the best subarray ending at `i`.',
+        },
+    ],
+    strings: [
+        {
+            id: 'dsa-q-str-4',
+            question: 'What is the key purpose of the LPS (Longest Proper Prefix which is also Suffix) array in KMP string matching?',
+            options: [
+                'Sorting the pattern alphabetically',
+                'Skipping redundant character re-comparisons after a mismatch so matching runs in O(n + m)',
+                'Compressing whitespace',
+                'Reversing the haystack string',
+            ],
+            correctIndex: 1,
+            explanation: 'LPS tells KMP how far back to shift the pattern pointer without ever moving the text pointer backward.',
+        },
+        {
+            id: 'dsa-q-str-5',
+            question: 'Why does Manacher’s algorithm or expand-around-center check both `(i, i)` and `(i, i + 1)` centers?',
+            options: [
+                'To handle both odd-length and even-length palindromes',
+                'To ignore uppercase letters',
+                'To convert strings to UTF-8',
+                'To skip vowels',
+            ],
+            correctIndex: 0,
+            explanation: 'Odd palindromes like `"aba"` center on one character `(i, i)`, while even ones like `"abba"` center between `(i, i+1)`.',
+        },
+    ],
+    'searching-sorting': [
+        {
+            id: 'dsa-q-sort-4',
+            question: 'Which property distinguishes a "stable" sorting algorithm like Merge Sort from an unstable one like standard Quick Sort?',
+            options: [
+                'It uses zero extra RAM',
+                'Elements with equal keys preserve their original relative order from the input',
+                'It runs in O(n) on all inputs',
+                'It only sorts integers',
+            ],
+            correctIndex: 1,
+            explanation: 'Stability is crucial for multi-key sorts (e.g., sorting by score while keeping alphabetical tie order).',
+        },
+        {
+            id: 'dsa-q-sort-5',
+            question: 'When applying "Binary Search on Answer" (e.g., Koko Eating Bananas), what condition must the feasibility predicate `canFinish(mid)` satisfy?',
+            options: [
+                'The input array must be sorted',
+                'Monotonicity: once `canFinish(x)` is true, it remains true for all `y > x` (or vice versa)',
+                'All numbers must be prime',
+                'The answer space must be smaller than 100',
+            ],
+            correctIndex: 1,
+            explanation: 'A monotonic boolean predicate splits the search space into `[false, ..., false, true, ..., true]`.',
+        },
+    ],
+    'linked-lists': [
+        {
+            id: 'dsa-q-ll-4',
+            question: 'In Floyd’s Cycle Detection algorithm, after `slow` and `fast` meet inside a cycle, how do you find the exact cycle entry node?',
+            options: [
+                'Reverse the entire list',
+                'Reset one pointer to `head` and advance both pointers 1 step at a time until they meet again',
+                'Move `fast` 3 steps at a time',
+                'Sort the node values',
+            ],
+            correctIndex: 1,
+            explanation: 'The distance from `head` to the cycle start equals the distance from the meeting point to the cycle start (mod cycle length).',
+        },
+        {
+            id: 'dsa-q-ll-5',
+            question: 'Why does using a `dummy` sentinel head node simplify linked-list mutations like deletion or merging?',
+            options: [
+                'It speeds up pointer dereferencing',
+                'It eliminates special-case branches when the real `head` node itself is inserted, removed, or swapped',
+                'It cuts memory usage in half',
+                'It makes random indexing O(1)',
+            ],
+            correctIndex: 1,
+            explanation: 'With a dummy predecessor, the head node is handled identically to every interior node.',
+        },
+    ],
+    'stacks-queues': [
+        {
+            id: 'dsa-q-sq-4',
+            question: 'Why does a monotonic stack solve "Next Greater Element" in O(n) total time despite having an inner `while` loop?',
+            options: [
+                'The inner loop runs at most 3 times',
+                'Each array index is pushed onto the stack once and popped at most once -> <= 2n stack operations',
+                'Stacks automatically sort elements in O(1)',
+                'It skips half the array',
+            ],
+            correctIndex: 1,
+            explanation: 'Amortized accounting proves every element enters and leaves the stack at most once.',
+        },
+        {
+            id: 'dsa-q-sq-5',
+            question: 'Which data structure maintains the maximum of every sliding window of size `k` in O(n) total time?',
+            options: [
+                'A single min-stack',
+                'A monotonic decreasing double-ended queue (Deque) storing indices',
+                'A singly linked list',
+                'A binary search tree without balancing',
+            ],
+            correctIndex: 1,
+            explanation: 'A deque pops expired indices from the front and smaller dominated elements from the back in amortized O(1).',
+        },
+    ],
+    recursion: [
+        {
+            id: 'dsa-q-rec-4',
+            question: 'What is the essential "choose -> explore -> unchoose" step in backtracking?',
+            options: [
+                'Sorting the result array at the end',
+                'Applying a candidate decision, recursing deeper, and restoring shared state before trying the next branch',
+                'Using tail recursion only',
+                'Allocating a new hash map per loop',
+            ],
+            correctIndex: 1,
+            explanation: 'Undoing the state mutation (popping from path / unmarking visited) lets all branches safely reuse one structure.',
+        },
+        {
+            id: 'dsa-q-rec-5',
+            question: 'How do you prevent duplicate combinations when generating subsets from an array containing repeated values like `[1, 2, 2]`?',
+            options: [
+                'Sort the array first and skip `nums[i] === nums[i - 1]` when `i > start` at the same recursion level',
+                'Reverse the array before recursing',
+                'Never pick even indices',
+                'Only allow subsets of length 2',
+            ],
+            correctIndex: 0,
+            explanation: 'Sorting groups duplicates together so skipping adjacent duplicates at the same depth avoids duplicate subtrees.',
+        },
+    ],
+    hashing: [
+        {
+            id: 'dsa-q-hash-4',
+            question: 'How does combining Prefix Sums with a Hash Map count subarrays summing to `k` in O(n) time even with negative numbers?',
+            options: [
+                'By sorting all prefix sums first',
+                'By storing frequencies of seen prefix sums and adding `freq[currentPrefix - k]` at each step',
+                'By sliding a fixed-size window',
+                'By dividing each element by `k`',
+            ],
+            correctIndex: 1,
+            explanation: 'If `prefix[j] - prefix[i] = k`, then `prefix[i] = prefix[j] - k`, counted in O(1) via the map.',
+        },
+        {
+            id: 'dsa-q-hash-5',
+            question: 'What happens to Hash Table lookup performance as the load factor (`n / buckets`) grows too high without rehashing?',
+            options: [
+                'Lookups stay strictly O(1) forever',
+                'Collisions increase and chains/probes lengthen, degrading lookups toward O(n)',
+                'Memory usage drops to zero',
+                'Keys become sorted automatically',
+            ],
+            correctIndex: 1,
+            explanation: 'Resizing and rehashing once load factor crosses ~0.75 keeps expected lookup time at O(1).',
+        },
+    ],
+    trees: [
+        {
+            id: 'dsa-q-tree-4',
+            question: 'What is the worst-case search time complexity in an unbalanced Binary Search Tree built from sorted input `[1, 2, 3, ..., n]`?',
+            options: ['O(1)', 'O(log n)', 'O(n)', 'O(n log n)'],
+            correctIndex: 2,
+            explanation: 'Inserting sorted values degenerates an unbalanced BST into a skewed linked list of height `n`.',
+        },
+        {
+            id: 'dsa-q-tree-5',
+            question: 'Which traversal order visits a Binary Search Tree’s nodes in strictly ascending sorted order?',
+            options: ['Preorder (Root-Left-Right)', 'Inorder (Left-Root-Right)', 'Postorder (Left-Right-Root)', 'Level-Order BFS'],
+            correctIndex: 1,
+            explanation: 'Because every left subtree is smaller and every right subtree is larger, Inorder visits BST keys in sorted order.',
+        },
+    ],
+    heaps: [
+        {
+            id: 'dsa-q-heap-4',
+            question: 'To find the K largest elements in a stream of N numbers (`N >> K`) with minimal memory, which heap configuration is optimal?',
+            options: [
+                'A max-heap of size N',
+                'A min-heap capped at size K (evicting the smallest whenever size exceeds K)',
+                'A sorted linked list of size N',
+                'A stack of size K',
+            ],
+            correctIndex: 1,
+            explanation: 'A size-K min-heap runs in O(N log K) time and O(K) space, with the K-th largest sitting directly at the root.',
+        },
+        {
+            id: 'dsa-q-heap-5',
+            question: 'What is the time complexity of building a binary heap bottom-up (`heapify`) from an unsorted array of N elements?',
+            options: ['O(N log N)', 'O(N)', 'O(log N)', 'O(N^2)'],
+            correctIndex: 1,
+            explanation: 'Most nodes lie near the bottom leaves and sift down very short heights, making Floyd’s bottom-up build O(N).',
+        },
+    ],
+    graphs: [
+        {
+            id: 'dsa-q-gr-4',
+            question: 'Why can Dijkstra’s algorithm produce wrong shortest paths when a graph contains negative edge weights?',
+            options: [
+                'Priority queues reject negative numbers',
+                'Dijkstra greedily finalizes the closest unvisited node assuming future edges can only increase path cost',
+                'Negative weights always create cycles',
+                'Adjacency lists cannot store negative weights',
+            ],
+            correctIndex: 1,
+            explanation: 'A negative edge discovered later can shorten an already-settled vertex; use Bellman-Ford for negative weights.',
+        },
+        {
+            id: 'dsa-q-gr-5',
+            question: 'In Kahn’s BFS topological sort on a directed graph with `V` vertices, how do you detect that the graph contains a cycle?',
+            options: [
+                'Check if any vertex has out-degree 0',
+                'Fewer than `V` vertices are popped from the zero-in-degree queue before it empties',
+                'Count total edges > V',
+                'Run binary search on in-degrees',
+            ],
+            correctIndex: 1,
+            explanation: 'Nodes belonging to or blocked by a directed cycle never reach in-degree 0, so processed count < V.',
+        },
+    ],
+    greedy: [
+        {
+            id: 'dsa-q-grd-4',
+            question: 'In Interval Scheduling (Activity Selection), sorting intervals by which key maximizes the number of non-overlapping intervals?',
+            options: ['Start time ascending', 'End time ascending', 'Duration descending', 'Start time descending'],
+            correctIndex: 1,
+            explanation: 'Always picking the compatible interval that finishes earliest leaves the maximum remaining timeline for future intervals.',
+        },
+        {
+            id: 'dsa-q-grd-5',
+            question: 'Why does the greedy coin-change strategy fail for coin denominations `[1, 3, 4]` and target `6`?',
+            options: [
+                'Greedy picks `4 + 1 + 1` (3 coins), missing the optimal `3 + 3` (2 coins)',
+                'Greedy cannot handle even targets',
+                'Coins must be powers of 2 only',
+                'Greedy loops infinitely on `[1, 3, 4]`',
+            ],
+            correctIndex: 0,
+            explanation: 'Arbitrary coin systems lack the greedy-choice property and require Dynamic Programming for global optimality.',
+        },
+    ],
+    'dynamic-programming': [
+        {
+            id: 'dsa-q-dp-4',
+            question: 'In 0/1 Knapsack compressed to a 1D `dp[w]` array, why must the inner capacity loop iterate backwards (`w` from `W` down to `weight[i]`)?',
+            options: [
+                'To cache-align memory',
+                'So each item is used at most once instead of reusing already-updated values from the same row (unbounded knapsack)',
+                'Because C++ forbids forward loops',
+                'To minimize space from O(W) to O(1)',
+            ],
+            correctIndex: 1,
+            explanation: 'Reverse capacity order ensures `dp[w - weight[i]]` still holds the previous item row’s value.',
+        },
+        {
+            id: 'dsa-q-dp-5',
+            question: 'What are the two defining properties of a problem solvable by Dynamic Programming?',
+            options: [
+                'Sorted inputs and O(1) memory',
+                'Optimal substructure and overlapping subproblems',
+                'Connected graph and positive weights',
+                'Unique elements and recursion depth < 10',
+            ],
+            correctIndex: 1,
+            explanation: 'Optimal substructure allows combining sub-solutions; overlapping subproblems make caching them dramatically faster.',
+        },
+    ],
+    advanced: [
+        {
+            id: 'dsa-q-adv-4',
+            question: 'Combining Path Compression with Union by Rank/Size gives Disjoint Set Union (DSU) what amortized time per operation?',
+            options: ['O(log n)', 'O(α(n)) — inverse Ackermann, effectively constant (< 5)', 'O(sqrt(n))', 'O(n)'],
+            correctIndex: 1,
+            explanation: 'The inverse Ackermann function α(n) grows so slowly that α(n) ≤ 4 for every practical input size.',
+        },
+        {
+            id: 'dsa-q-adv-5',
+            question: 'When is a Sparse Table superior to a Segment Tree for Range Minimum Queries (RMQ)?',
+            options: [
+                'When elements are updated frequently at runtime',
+                'When the array is static (no point updates) and O(1) idempotent range queries are desired',
+                'When memory is strictly O(1)',
+                'When computing non-idempotent range sums',
+            ],
+            correctIndex: 1,
+            explanation: 'Because `min(a, a) = a` is idempotent, overlapping power-of-two blocks answer static RMQ in O(1) after O(n log n) build.',
+        },
+    ],
+};

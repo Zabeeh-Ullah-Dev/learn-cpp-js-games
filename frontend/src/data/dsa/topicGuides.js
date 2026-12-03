@@ -1,4 +1,5 @@
-export const DSA_TOPIC_GUIDES = [
+import { DSA_EXTRA_TOPIC_QUIZZES } from './extraTopicQuizzes';
+const BASE_DSA_TOPIC_GUIDES = [
     {
         id: 'complexity',
         categoryCode: 'A',
@@ -1637,7 +1638,7 @@ function maxActivities(intervals) {
             'Segment Tree: store binary range merges in a `4*n` array supporting arbitrary associative ops (sum, min, max, gcd).',
             'Bitmasking: test bit `k` with `(mask >> k) & 1`, set bit with `mask | (1 << k)`, clear lowest set bit with `x & (x - 1)`.',
         ],
-        visualSummary: 'Explore Divide & Conquer splitting and merging in the Visualizer, then solve the Trie, Fenwick Tree, Segment Tree, and Bitmask challenges in the 200-problem bank.',
+        visualSummary: 'Explore Divide & Conquer splitting and merging in the Visualizer, then solve the Trie, Fenwick Tree, Segment Tree, and Bitmask challenges in the 250-problem bank.',
         pseudocode: `// Fenwick Tree (Binary Indexed Tree) — O(log n) Update & Prefix Sum
 function update(bit, i, delta):
   while i <= n:
@@ -1737,6 +1738,14 @@ class FenwickTree {
         ],
     },
 ];
+export const DSA_TOPIC_GUIDES = BASE_DSA_TOPIC_GUIDES.map((guide) => {
+    const extraQuiz = DSA_EXTRA_TOPIC_QUIZZES[guide.id];
+    if (!extraQuiz) return guide;
+    return {
+        ...guide,
+        quiz: [...guide.quiz, ...extraQuiz],
+    };
+});
 export const DSA_TOPIC_GUIDE_BY_ID = new Map(DSA_TOPIC_GUIDES.map((g) => [g.id, g]));
 export function getDsaTopicGuide(topicId) {
     return DSA_TOPIC_GUIDE_BY_ID.get(topicId);

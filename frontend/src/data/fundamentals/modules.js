@@ -1,4 +1,5 @@
-export const FUNDAMENTALS_MODULES = [
+import { FUNDAMENTALS_EXTRA_QUESTIONS } from './extraQuestions';
+const BASE_FUNDAMENTALS_MODULES = [
     {
         id: 'fund-01-intro',
         path: 'fundamentals',
@@ -1586,3 +1587,13 @@ console.log(hasDup([4, 1, 7, 4, 9]));`,
         ],
     },
 ];
+
+export const FUNDAMENTALS_MODULES = BASE_FUNDAMENTALS_MODULES.map((mod) => {
+    const extra = FUNDAMENTALS_EXTRA_QUESTIONS[mod.id];
+    if (!extra) return mod;
+    return {
+        ...mod,
+        mcqs: [...mod.mcqs, ...extra.mcqs],
+        exercises: [...mod.exercises, ...extra.exercises],
+    };
+});

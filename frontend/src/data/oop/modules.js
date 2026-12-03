@@ -1,4 +1,5 @@
-export const OOP_MODULES = [
+import { OOP_EXTRA_BLUEPRINTS, OOP_EXTRA_QUESTIONS } from './extraQuestions';
+const BASE_OOP_MODULES = [
     {
         id: 'oop-01-fundamentals',
         path: 'oop',
@@ -1529,6 +1530,19 @@ console.log(new Checkout((p) => p * 0.8).total(250));`,
     },
 ];
 export const OOP_SYSTEM_BLUEPRINTS = [
+    ...BASE_OOP_SYSTEM_BLUEPRINTS,
+    ...OOP_EXTRA_BLUEPRINTS,
+];
+export const OOP_MODULES = BASE_OOP_MODULES.map((mod) => {
+    const extra = OOP_EXTRA_QUESTIONS[mod.id];
+    if (!extra) return mod;
+    return {
+        ...mod,
+        mcqs: [...mod.mcqs, ...extra.mcqs],
+        exercises: [...mod.exercises, ...extra.exercises],
+    };
+});
+const BASE_OOP_SYSTEM_BLUEPRINTS = [
     {
         id: 'bp-student-mgmt',
         title: 'Student Management System',
