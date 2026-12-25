@@ -2,6 +2,12 @@
 
 An interactive **C++ and JavaScript** learning platform featuring structured Programming Fundamentals, Object-Oriented Programming (OOP), **200 unique Data Structures & Algorithms (DSA)** problems, interactive 2D/3D algorithm visualizers, playable coding games, and a full-stack Express + MongoDB/local-JSON account & progress sync backend.
 
+## Live Demo
+
+**Live demo:** https://learn-cpp-js-games.vercel.app
+
+> Note: the live deployment is the frontend in guest mode. The Express/MongoDB backend is not deployed there yet, so sign-in and account progress sync are not live; guest learning, games, and in-browser code practice work.
+
 ---
 
 ## Features
